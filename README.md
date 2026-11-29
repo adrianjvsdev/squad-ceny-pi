@@ -124,8 +124,8 @@ DB_PORT=5432
 
 | Variável | Padrão | Para que serve |
 |---|---|---|
-| `GEMINI_MODEL` | `gemini-3.8-flash` | Modelo usado na triagem e no pré-diagnóstico |
-| `GEMINI_TIMEOUT_SECONDS` | `10` | Tempo limite de cada chamada ao Gemini |
+| `GEMINI_MODEL` | `gemini-2.5-flash` | Modelo usado na triagem e no pré-diagnóstico |
+| `GEMINI_TIMEOUT_SECONDS` | `300` | Tempo limite de cada chamada ao Gemini |
 | `GEMINI_MAX_RETRIES` | `2` | Novas tentativas em caso de falha |
 | `TRIAGEM_IA_THROTTLE_RATE` | `5/min` | Limite de requisições da triagem por IA |
 | `DIAGNOSTICO_IA_THROTTLE_RATE` | `5/min` | Limite de requisições do pré-diagnóstico |
@@ -340,25 +340,6 @@ O Django cria e apaga um banco de teste temporário no mesmo motor configurado n
 | POST | `/api/ordens-servico/{id}/diagnostico/` | Gera o pré-diagnóstico de causa (admin ou técnico atribuído) |
 | PATCH | `/api/ordens-servico/{id}/diagnostico/descartar/` | Descarta o pré-diagnóstico, informando `motivo` (admin) |
 | GET | `/api/ordens-servico/diagnostico/indicadores/?dias=` | Taxa de acerto da IA nos pré-diagnósticos |
-
-Detalhes: [docs/triagem_ia.md](docs/triagem_ia.md) e [docs/diagnostico_ia.md](docs/diagnostico_ia.md).
-
-### Equipamentos
-
-| Método | Endpoint | Descrição |
-|---|---|---|
-| GET | `/api/equipamentos/` | Lista os equipamentos visíveis ao usuário |
-| POST | `/api/equipamentos/` | Cadastra (admin). A TAG é gerada pelo nome: iniciais das duas primeiras palavras, ou as duas primeiras letras, + número sequencial (`Peneira Molecular` → `PM-001`) |
-| PATCH / DELETE | `/api/equipamentos/{id}/` | Edita / exclui (admin). A TAG não muda depois do cadastro |
-
-### Ordens de serviço: triagem e pré-diagnóstico por IA
-
-| Método | Endpoint | Descrição |
-|---|---|---|
-| POST | `/api/ordens-servico/triagem-ia/` | Triagem de um relato livre para revisão (não grava). `id_equipamento` opcional |
-| POST | `/api/ordens-servico/{id}/diagnostico/` | Gera o pré-diagnóstico de causa (admin ou técnico atribuído) |
-| PATCH | `/api/ordens-servico/{id}/diagnostico/descartar/` | Descarta o pré-diagnóstico, com `motivo` (admin) |
-| GET | `/api/ordens-servico/diagnostico/indicadores/?dias=` | Acerto da IA nos pré-diagnósticos |
 
 Detalhes: [docs/triagem_ia.md](docs/triagem_ia.md) e [docs/diagnostico_ia.md](docs/diagnostico_ia.md).
 

@@ -176,6 +176,14 @@ class RegistroTests(BaseTestCase):
             {"nome_empresa", "cnpj", "telefone", "nome", "email", "senha"},
         )
 
+    def test_token_invalido_no_header_nao_bloqueia_registro(self):
+        # Um token velho salvo no navegador ia junto no header e o DRF
+        # devolvia 401 antes de checar o AllowAny.
+        cliente = self.cliente()
+        cliente.credentials(HTTP_AUTHORIZATION="Bearer token-velho-invalido")
+        resp = cliente.post("/api/registro/", self.payload, format="json")
+        self.assertEqual(resp.status_code, 201)
+
     def test_registro_nao_cria_nada_quando_invalido(self):
         self._post(senha="1")
         self.assertFalse(Empresa.objects.exists())
