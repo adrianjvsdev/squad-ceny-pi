@@ -8,8 +8,10 @@ from config.testutils import (
     criar_equipamento,
     criar_setor,
     criar_usuario,
+    vincular,
 )
 from empresas.models import Empresa, Setor
+from usuarios.models import Usuario, UsuarioSetor
 from ordens_servico.models import OrdemServico
 
 
@@ -53,6 +55,28 @@ class SetorViewSetTests(BaseTestCase):
         resp = client.patch(f"/api/setores/{setor.pk}/", {"nome": "Renomeado"}, format="json")
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(client.delete(f"/api/setores/{setor.pk}/").status_code, 204)
+
+    def test_nao_admin_so_lista_os_setores_em_que_tem_vinculo(self):
+        outro = criar_setor(self.c.empresa, "Expedição")
+        gestor = criar_usuario(self.c.empresa, Usuario.Perfil.GESTOR)
+        vincular(gestor, self.c.setor, UsuarioSetor.PerfilSetor.GESTOR)
+        sem_vinculo = criar_usuario(self.c.empresa, Usuario.Perfil.OPERADOR)
+
+        admin = self.cliente(self.c.admin).get("/api/setores/")
+        self.assertEqual({s["id_setor"] for s in admin.data}, {self.c.setor.pk, outro.pk})
+        for usuario in (self.c.tecnico, self.c.operador, gestor):
+            resp = self.cliente(usuario).get("/api/setores/")
+            self.assertEqual({s["id_setor"] for s in resp.data}, {self.c.setor.pk})
+            self.assertEqual(
+                self.cliente(usuario).get(f"/api/setores/{outro.pk}/").status_code, 404
+            )
+        self.assertEqual(self.cliente(sem_vinculo).get("/api/setores/").data, [])
+
+    def test_vinculado_a_dois_setores_ve_os_dois_sem_repetir(self):
+        outro = criar_setor(self.c.empresa)
+        vincular(self.c.tecnico, outro, UsuarioSetor.PerfilSetor.TECNICO)
+        resp = self.cliente(self.c.tecnico).get("/api/setores/")
+        self.assertEqual(sorted(s["id_setor"] for s in resp.data), sorted([self.c.setor.pk, outro.pk]))
 
     def test_nao_admin_le_mas_nao_escreve(self):
         url = f"/api/setores/{self.c.setor.pk}/"

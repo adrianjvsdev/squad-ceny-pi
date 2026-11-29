@@ -123,6 +123,7 @@ REST_FRAMEWORK = {
     "DEFAULT_THROTTLE_RATES": {
         "triagem_ia": os.getenv("TRIAGEM_IA_THROTTLE_RATE", "5/min"),
         "diagnostico_ia": os.getenv("DIAGNOSTICO_IA_THROTTLE_RATE", "5/min"),
+        "diagnostico_setor_ia": os.getenv("DIAGNOSTICO_SETOR_IA_THROTTLE_RATE", "5/min"),
     },
 }
 
