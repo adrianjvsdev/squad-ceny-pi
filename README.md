@@ -129,6 +129,7 @@ DB_PORT=5432
 | `GEMINI_MAX_RETRIES` | `2` | Novas tentativas em caso de falha |
 | `TRIAGEM_IA_THROTTLE_RATE` | `5/min` | Limite de requisições da triagem por IA |
 | `DIAGNOSTICO_IA_THROTTLE_RATE` | `5/min` | Limite de requisições do pré-diagnóstico |
+| `DIAGNOSTICO_SETOR_IA_THROTTLE_RATE` | `5/min` | Limite de requisições do diagnóstico do setor (Mapa de Risco) |
 | `PREVENTIVA_TOLERANCIA_DIAS` | `3` | Dias após a data prevista em que a preventiva ainda conta "no prazo" |
 | `PREVENTIVA_AVISO_DIAS` | `3` | Com quantos dias de antecedência os admins são avisados do vencimento |
 
@@ -301,16 +302,18 @@ O Django cria e apaga um banco de teste temporário no mesmo motor configurado n
 |---|---|---|
 | GET / POST | `/api/empresas/` | Lista / cria empresas |
 | GET / PATCH / DELETE | `/api/empresas/{id}/` | Detalha / atualiza / exclui uma empresa |
-| GET / POST | `/api/setores/` | Lista / cria setores |
+| GET / POST | `/api/setores/` | Lista (admin: todos da empresa; demais: só os setores em que têm vínculo) / cria setores (admin) |
 | GET / PATCH / DELETE | `/api/setores/{id}/` | Detalha / atualiza / exclui um setor |
+| GET / POST | `/api/setores/{id}/diagnostico-ia/` | Último diagnóstico do setor por IA e se o usuário pode gerar outro / gera um novo (admin ou gestor do setor) |
 
 ### Usuários
 
 | Método | Endpoint | Descrição |
 |---|---|---|
-| GET / POST | `/api/usuarios/` | Lista / cria usuários |
+| GET / POST | `/api/usuarios/` | Lista / cria usuários (admin ou gestor). `id_setor` na criação já cria o vínculo; cada usuário vem com `editavel` |
 | GET / PATCH / DELETE | `/api/usuarios/{id}/` | Detalha / atualiza / exclui um usuário |
-| GET | `/api/usuarios/me/` | Dados do usuário logado |
+| POST | `/api/usuarios/status-em-lote/` | Ativa ou desativa vários usuários: `{"ids": [...], "is_active": false}`. Tudo ou nada |
+| GET | `/api/usuarios/me/` | Dados do usuário logado, com `setores_geridos` |
 | PUT / PATCH | `/api/usuarios/update_profile/` | O usuário edita o próprio cadastro (sem alterar o perfil) |
 | GET / POST | `/api/usuario-setor/` | Vínculos de usuários com setores |
 
@@ -319,8 +322,9 @@ O Django cria e apaga um banco de teste temporário no mesmo motor configurado n
 | Método | Endpoint | Descrição |
 |---|---|---|
 | GET | `/api/equipamentos/` | Lista os equipamentos visíveis ao usuário |
-| POST | `/api/equipamentos/` | Cadastra (admin). A TAG é gerada pelo nome: iniciais das duas primeiras palavras (ou as duas primeiras letras) + número sequencial (`Peneira Molecular` → `PM-001`) |
-| PATCH / DELETE | `/api/equipamentos/{id}/` | Edita / exclui (admin). A TAG não muda depois do cadastro |
+| POST | `/api/equipamentos/` | Cadastra (admin ou gestor do setor). A TAG é gerada pelo nome: iniciais das duas primeiras palavras (ou as duas primeiras letras) + número sequencial (`Peneira Molecular` → `PM-001`) |
+| PATCH / DELETE | `/api/equipamentos/{id}/` | Edita / exclui (admin ou gestor do setor). A TAG não muda depois do cadastro |
+| POST | `/api/equipamentos/status-em-lote/` | Ativa ou desativa vários equipamentos: `{"ids": [...], "status": "inativo"}`. Tudo ou nada, com as mesmas regras da edição individual |
 | GET / POST | `/api/tipos-equipamento/` | Tipos de equipamento |
 
 ### Ordens de serviço
@@ -337,8 +341,8 @@ O Django cria e apaga um banco de teste temporário no mesmo motor configurado n
 | Método | Endpoint | Descrição |
 |---|---|---|
 | POST | `/api/ordens-servico/triagem-ia/` | Triagem de um relato livre para revisão (não grava). `id_equipamento` é opcional |
-| POST | `/api/ordens-servico/{id}/diagnostico/` | Gera o pré-diagnóstico de causa (admin ou técnico atribuído) |
-| PATCH | `/api/ordens-servico/{id}/diagnostico/descartar/` | Descarta o pré-diagnóstico, informando `motivo` (admin) |
+| POST | `/api/ordens-servico/{id}/diagnostico/` | Gera o pré-diagnóstico de causa (admin, gestor do setor ou técnico atribuído) |
+| PATCH | `/api/ordens-servico/{id}/diagnostico/descartar/` | Descarta o pré-diagnóstico, informando `motivo` (admin ou gestor do setor) |
 | GET | `/api/ordens-servico/diagnostico/indicadores/?dias=` | Taxa de acerto da IA nos pré-diagnósticos |
 
 Detalhes: [docs/triagem_ia.md](docs/triagem_ia.md) e [docs/diagnostico_ia.md](docs/diagnostico_ia.md).
@@ -374,13 +378,16 @@ Regras, cálculos e configuração: [docs/manutencao_preventiva.md](docs/manuten
 
 **Perfil geral** (`Usuario.perfil`):
 
-| Perfil | Valor |
-|---|---|
-| Administrador | `admin` |
-| Técnico | `tecnico` |
-| Operador | `operador` (padrão) |
+| Perfil | Valor | Escopo |
+|---|---|---|
+| Administrador | `admin` | Gere a empresa toda |
+| Gestor | `gestor` | Os poderes do admin, só nos setores em que tem vínculo. Não cria setores, não edita a empresa e não cria admin nem gestor. Usuário que também está em outro setor fica só para leitura |
+| Técnico | `tecnico` | Atende as OS dos seus setores |
+| Operador | `operador` (padrão) | Abre chamados nos seus setores |
 
 **Perfil no setor** (`UsuarioSetor.perfil_no_setor`): `gestor`, `operador`, `visualizador`, `tecnico`.
+
+As regras de quem gere o quê ficam em `backend/usuarios/escopo.py`.
 
 ---
 
