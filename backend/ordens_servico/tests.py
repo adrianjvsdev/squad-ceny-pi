@@ -402,7 +402,7 @@ class AprovarTests(OSBase):
             resp = self.patch(usuario, ordem, "aprovar")
             self.assertEqual(resp.status_code, 403)
             self.assertEqual(
-                resp.data, {"detail": "Apenas administradores podem aprovar ordens de servico."}
+                resp.data, {"detail": "Apenas o administrador ou o gestor do setor podem aprovar ordens de servico."}
             )
 
     def test_aprova_sem_tecnico(self):
@@ -419,7 +419,7 @@ class AprovarTests(OSBase):
         self.assertEqual(n.tipo, Notificacao.Tipo.OS_ATUALIZADA)
         self.assertEqual(n.titulo, f"OS #{ordem.pk} aprovada")
         self.assertEqual(
-            n.mensagem, "Sua ordem de servico foi aprovada pelo administrador."
+            n.mensagem, "Sua ordem de servico foi aprovada."
         )
 
     def test_aprova_com_tecnico_notifica_solicitante_e_tecnico(self):
@@ -546,7 +546,7 @@ class RejeitarTests(OSBase):
         resp = self.patch(self.c.operador, self.os(), "rejeitar")
         self.assertEqual(resp.status_code, 403)
         self.assertEqual(
-            resp.data, {"detail": "Apenas administradores podem rejeitar ordens de servico."}
+            resp.data, {"detail": "Apenas o administrador ou o gestor do setor podem rejeitar ordens de servico."}
         )
 
     def test_rejeita_e_notifica_solicitante(self):
@@ -559,7 +559,7 @@ class RejeitarTests(OSBase):
         self.assertEqual(n.tipo, Notificacao.Tipo.OS_ATUALIZADA)
         self.assertEqual(n.titulo, f"OS #{ordem.pk} rejeitada")
         self.assertEqual(
-            n.mensagem, "Sua ordem de servico foi rejeitada pelo administrador."
+            n.mensagem, "Sua ordem de servico foi rejeitada."
         )
 
     def test_erros_400(self):
@@ -596,7 +596,7 @@ class ReabrirTests(OSBase):
         resp = self.patch(self.c.tecnico, self.os(status="cancelada"), "reabrir")
         self.assertEqual(resp.status_code, 403)
         self.assertEqual(
-            resp.data, {"detail": "Apenas administradores podem reabrir ordens de servico."}
+            resp.data, {"detail": "Apenas o administrador ou o gestor do setor podem reabrir ordens de servico."}
         )
 
     def test_reabre_concluida_limpando_datas_e_notifica(self):
@@ -618,7 +618,7 @@ class ReabrirTests(OSBase):
         self.assertEqual(n.id_usuario, self.c.operador)
         self.assertEqual(n.titulo, f"OS #{ordem.pk} reaberta")
         self.assertEqual(
-            n.mensagem, "Sua ordem de servico foi reaberta pelo administrador."
+            n.mensagem, "Sua ordem de servico foi reaberta."
         )
 
     def test_reabre_cancelada(self):
@@ -904,7 +904,7 @@ class DesativarAbertasTests(OSBase):
         resp = self.cliente(self.c.operador).patch(f"{URL}desativar-abertas/")
         self.assertEqual(resp.status_code, 403)
         self.assertEqual(
-            resp.data, {"detail": "Apenas administradores podem desativar ordens de servico."}
+            resp.data, {"detail": "Apenas o administrador ou o gestor do setor podem desativar ordens de servico."}
         )
 
     def test_cancela_abertas_preservando_iot_e_outros_status(self):

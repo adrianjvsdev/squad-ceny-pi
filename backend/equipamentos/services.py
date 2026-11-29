@@ -1,9 +1,12 @@
-"""Regras de negocio dos equipamentos: geracao automatica da TAG."""
+"""Regras de negocio dos equipamentos: geracao automatica da TAG e
+alteracao de status em lote."""
 
 import re
 import unicodedata
 
 from django.db import IntegrityError, transaction
+
+from usuarios import escopo
 
 from .models import Equipamento
 
@@ -38,6 +41,54 @@ def proxima_tag(prefixo: str) -> str:
     tags = Equipamento.objects.filter(tag__startswith=f"{prefixo}-").values_list("tag", flat=True)
     numeros = [int(m.group(1)) for m in map(padrao.match, tags) if m]
     return f"{prefixo}-{max(numeros, default=0) + 1:0{DIGITOS_MINIMOS}d}"
+
+
+MSG_LOTE_FORA_DO_ESCOPO = "Fora dos equipamentos que você pode alterar."
+
+
+@transaction.atomic
+def alterar_status_em_lote(request, ids: list[int], status: str) -> int:
+    """Ativa ou desativa os equipamentos de `ids` com as mesmas regras da
+    edicao individual (EquipamentoSerializer.validate: OS em aberto, setor
+    inativo). Tudo ou nada: se algum item falhar, nada muda e levanta
+    LoteInvalido com o motivo de cada um."""
+    # Import tardio: o serializer importa este modulo.
+    from usuarios.services import LoteInvalido, mensagem_do_lote
+
+    from .serializers import EquipamentoSerializer
+
+    quem = request.user
+    equipamentos = {
+        e.pk: e
+        for e in Equipamento.objects.visiveis_para(quem).filter(
+            pk__in=ids, id_setor__in=escopo.setores_geridos(quem)
+        )
+    }
+    erros, validos = [], []
+    for id_equipamento in ids:
+        equipamento = equipamentos.get(id_equipamento)
+        if equipamento is None:
+            erros.append(
+                {"id": id_equipamento, "rotulo": f"#{id_equipamento}", "motivo": MSG_LOTE_FORA_DO_ESCOPO}
+            )
+            continue
+        serializer = EquipamentoSerializer(
+            equipamento, data={"status": status}, partial=True, context={"request": request}
+        )
+        if serializer.is_valid():
+            validos.append(serializer)
+        else:
+            motivo = " ".join(str(m) for msgs in serializer.errors.values() for m in msgs)
+            erros.append({"id": id_equipamento, "rotulo": equipamento.tag, "motivo": motivo})
+
+    if erros:
+        raise LoteInvalido(
+            mensagem_do_lote("equipamentos", erros),
+            [{"id": e["id"], "motivo": e["motivo"]} for e in erros],
+        )
+    for serializer in validos:
+        serializer.save()
+    return len(validos)
 
 
 def criar_com_tag_automatica(**dados) -> Equipamento:

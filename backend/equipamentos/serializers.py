@@ -1,8 +1,19 @@
 from rest_framework import serializers
 from empresas.validators import validar_mesma_empresa
 from ordens_servico.models import OrdemServico
+from usuarios import escopo
+from usuarios.serializers import IdsEmLoteSerializer
 from .models import Equipamento, TipoEquipamento
 from .services import criar_com_tag_automatica
+
+MSG_SETOR_FORA_DO_ESCOPO = "Você só pode usar os setores que gerencia."
+MSG_SETOR_OBRIGATORIO = "Informe o setor do equipamento."
+
+
+class StatusEmLoteEquipamentosSerializer(IdsEmLoteSerializer):
+    status = serializers.ChoiceField(
+        choices=[Equipamento.Status.ATIVO, Equipamento.Status.INATIVO]
+    )
 
 
 class TipoEquipamentoSerializer(serializers.ModelSerializer):
@@ -48,10 +59,18 @@ class EquipamentoSerializer(serializers.ModelSerializer):
 
     def validate_id_setor(self, value):
         user = self.context['request'].user
+        if value is None:
+            # Antes: None.id_empresa -> 500. O gestor não deixa equipamento sem
+            # setor, porque deixaria de enxergá-lo.
+            if escopo.e_gestor(user):
+                raise serializers.ValidationError(MSG_SETOR_OBRIGATORIO)
+            return value
         if value.id_empresa != user.id_empresa:
             raise serializers.ValidationError(
                 "Você não pode adicionar um equipamento a um setor fora da sua empresa."
             )
+        if not escopo.gere_setor(user, value.pk):
+            raise serializers.ValidationError(MSG_SETOR_FORA_DO_ESCOPO)
         return value
 
     def validate_id_tipo(self, value):
@@ -67,6 +86,13 @@ class EquipamentoSerializer(serializers.ModelSerializer):
         return value
 
     def validate(self, attrs):
+        if (
+            self.instance is None
+            and escopo.e_gestor(self.context["request"].user)
+            and attrs.get("id_setor") is None
+        ):
+            raise serializers.ValidationError({"id_setor": MSG_SETOR_OBRIGATORIO})
+
         # Cobre criação, mudança de setor e reativação: em setor inativo o
         # equipamento só pode existir inativo.
         setor = attrs.get("id_setor", getattr(self.instance, "id_setor", None))

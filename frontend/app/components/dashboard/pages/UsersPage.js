@@ -2,31 +2,52 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { C } from "@/lib/constants";
-import { Badge, Btn, Ico, Input, Modal, Select } from "@/app/components/ui";
+import { PERFIS } from "@/lib/auth";
+import { Badge, Btn, Checkbox, Ico, Input, Modal, Select } from "@/app/components/ui";
+import { useSelecaoEmLote } from "@/app/hooks/useSelecaoEmLote";
+import { AcoesEmLote } from "../AcoesEmLote";
 import {
   getUsuarios,
   createUsuario,
   updateUsuario,
   deleteUsuario,
   getSetores,
+  getSetoresGeridos,
   getUsuarioSetores,
   associarSetor,
   atualizarSetor,
+  alterarStatusUsuariosEmLote,
 } from "@/lib/usuarios";
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
 
 const PERFIL_LABELS = {
   admin: "Administrador",
+  gestor: "Gestor",
   tecnico: "Técnico",
   operador: "Operador",
 };
 
 const PERFIL_BADGE = {
   admin: "purple",
+  gestor: "green",
   tecnico: "blue",
   operador: "gray",
 };
+
+// O gestor só cria técnicos e operadores; admin e gestor, só o admin.
+const PERFIS_DO_GESTOR = ["tecnico", "operador"];
+
+const MSG_SO_LEITURA =
+  "Usuário compartilhado com outro setor: só o administrador pode alterá-lo.";
+
+// Perfil do vínculo que acompanha o cargo: técnico e gestor têm o seu; os
+// demais mantêm o atual (ex.: visualizador), salvo se vier de um desses dois.
+function perfilNoSetorPara(perfil, atual = "operador") {
+  if (perfil === "tecnico") return "tecnico";
+  if (perfil === "gestor") return "gestor";
+  return atual === "tecnico" || atual === "gestor" ? "operador" : atual;
+}
 
 function formatLastLogin(dt) {
   if (!dt) return "—";
@@ -87,9 +108,13 @@ function SetorDoUsuario({ setor, perfil }) {
 
 // ─── Componente ─────────────────────────────────────────────────────────────
 
-export function UsersPage() {
+export function UsersPage({ userType, profile }) {
+  const souGestor = userType === PERFIS.GESTOR;
+  const meuId = profile?.id != null ? Number(profile.id) : null;
+
   const [usuarios, setUsuarios] = useState([]);
   const [setores, setSetores] = useState([]);
+  const [setoresGeridos, setSetoresGeridos] = useState([]); // ids
   const [vinculos, setVinculos] = useState([]); // usuario-setor
   const [loading, setLoading] = useState(true);
   const [erro, setErro] = useState(null);
@@ -107,14 +132,16 @@ export function UsersPage() {
     setLoading(true);
     setErro(null);
     try {
-      const [us, st, vc] = await Promise.all([
+      const [us, st, vc, geridos] = await Promise.all([
         getUsuarios(),
         getSetores(),
         getUsuarioSetores(),
+        getSetoresGeridos(),
       ]);
       setUsuarios(us);
       setSetores(st);
       setVinculos(vc);
+      setSetoresGeridos(geridos);
     } catch (e) {
       setErro("Não foi possível carregar os dados. Verifique sua conexão.");
     } finally {
@@ -181,20 +208,22 @@ export function UsersPage() {
     if (!form.email.trim()) return setFormErro("E-mail é obrigatório.");
     if (!editando && !form.password.trim())
       return setFormErro("Senha é obrigatória.");
+    if (!editando && !form.id_setor && (souGestor || form.perfil === "gestor"))
+      return setFormErro("Setor é obrigatório.");
 
     setSalvando(true);
     try {
-      const perfilNoSetorEfetivo =
-        form.perfil === "tecnico" ? "tecnico" : form.perfil_no_setor;
+      const perfilNoSetorEfetivo = perfilNoSetorPara(form.perfil, form.perfil_no_setor);
 
       if (editando) {
         // ── Edição ──────────────────────────────────────────────────────
-        const payload = {
-          nome: form.nome,
-          email: form.email,
-          perfil: form.perfil,
-          is_active: form.is_active,
-        };
+        const payload = { nome: form.nome, email: form.email };
+        // A própria função e o próprio status não mudam por aqui (o backend
+        // também recusa).
+        if (editando.id_usuario !== meuId) {
+          payload.perfil = form.perfil;
+          payload.is_active = form.is_active;
+        }
         if (form.password.trim()) payload.password = form.password;
 
         await updateUsuario(editando.id_usuario, payload);
@@ -223,21 +252,14 @@ export function UsersPage() {
           }
         }
       } else {
-        // ── Criação ─────────────────────────────────────────────────────
-        const novo = await createUsuario({
+        // ── Criação (o vínculo com o setor nasce junto) ─────────────────
+        await createUsuario({
           nome: form.nome,
           email: form.email,
           password: form.password,
           perfil: form.perfil,
+          id_setor: form.id_setor,
         });
-
-        if (form.id_setor && form.id_setor !== "") {
-          await associarSetor(
-            novo.id_usuario,
-            Number(form.id_setor),
-            perfilNoSetorEfetivo,
-          );
-        }
       }
 
       await carregar();
@@ -257,6 +279,23 @@ export function UsersPage() {
 
   // ─── Excluir ─────────────────────────────────────────────────────────────
 
+  // ─── Seleção em lote ─────────────────────────────────────────────────────
+
+  // Não seleciona a si mesmo nem quem o gestor só pode ver.
+  const podeSelecionar = (u) => u.editavel && u.id_usuario !== meuId;
+  const selecao = useSelecaoEmLote(usuarios, (u) => u.id_usuario, podeSelecionar);
+
+  async function alterarStatusEmLote(ativo) {
+    await alterarStatusUsuariosEmLote(selecao.ids, ativo);
+    await carregar();
+  }
+
+  function motivoNaoSelecionavel(u) {
+    if (u.id_usuario === meuId) return "Você não pode alterar a sua própria conta em lote.";
+    if (!u.editavel) return MSG_SO_LEITURA;
+    return undefined;
+  }
+
   async function handleExcluir(u) {
     if (
       !confirm(
@@ -273,6 +312,8 @@ export function UsersPage() {
   }
 
   // ─── Render ──────────────────────────────────────────────────────────────
+
+  const editandoASiMesmo = editando?.id_usuario === meuId;
 
   if (loading) {
     return (
@@ -338,7 +379,9 @@ export function UsersPage() {
             style={{ margin: "4px 0 0", fontSize: "0.85rem", color: C.gray500 }}
           >
             {usuarios.length} usuário{usuarios.length !== 1 ? "s" : ""}{" "}
-            cadastrado{usuarios.length !== 1 ? "s" : ""}
+            {souGestor
+              ? "nos seus setores"
+              : `cadastrado${usuarios.length !== 1 ? "s" : ""}`}
           </p>
         </div>
         <Btn onClick={abrirCriar} icon="plus">
@@ -377,6 +420,15 @@ export function UsersPage() {
 
       {/* Tab: Lista */}
       {tab === "list" && (
+        <AcoesEmLote
+          quantidade={selecao.ids.length}
+          rotulo={{ singular: "usuário", plural: "usuários" }}
+          impactoDesativar="perderão o acesso ao sistema imediatamente. Os chamados e o histórico deles continuam guardados."
+          onAlterar={alterarStatusEmLote}
+          onLimpar={selecao.limpar}
+        />
+      )}
+      {tab === "list" && (
         <div
           style={{
             background: C.white,
@@ -395,6 +447,22 @@ export function UsersPage() {
           >
             <thead>
               <tr style={{ background: C.gray50 }}>
+                <th
+                  style={{
+                    width: 36,
+                    padding: "0.65rem 0 0.65rem 1rem",
+                    borderBottom: `1px solid ${C.gray200}`,
+                  }}
+                >
+                  <Checkbox
+                    checked={selecao.todos}
+                    indeterminado={selecao.parcial}
+                    onChange={selecao.alternarTodos}
+                    disabled={selecao.nenhumSelecionavel}
+                    aria-label="Selecionar todos os usuários"
+                    title="Selecionar todos"
+                  />
+                </th>
                 {[
                   "Nome",
                   "E-mail",
@@ -432,6 +500,16 @@ export function UsersPage() {
                         : "none",
                   }}
                 >
+                  <td style={{ padding: "0.75rem 0 0.75rem 1rem" }}>
+                    <Checkbox
+                      checked={selecao.marcado(u.id_usuario)}
+                      onChange={() => selecao.alternar(u.id_usuario)}
+                      disabled={!podeSelecionar(u)}
+                      title={motivoNaoSelecionavel(u)}
+                      aria-label={`Selecionar ${u.nome}`}
+                    />
+                  </td>
+
                   {/* Nome */}
                   <td style={{ padding: "0.75rem 1rem" }}>
                     <div
@@ -505,22 +583,38 @@ export function UsersPage() {
                   <td
                     style={{ padding: "0.75rem 1rem", display: "flex", gap: 6 }}
                   >
-                    <Btn
-                      size="sm"
-                      variant="ghost"
-                      icon="settings"
-                      onClick={() => abrirEditar(u)}
-                    >
-                      Editar
-                    </Btn>
-                    <Btn
-                      size="sm"
-                      variant="ghost"
-                      icon="trash"
-                      onClick={() => handleExcluir(u)}
-                    >
-                      Excluir
-                    </Btn>
+                    {u.editavel ? (
+                      <>
+                        <Btn
+                          size="sm"
+                          variant="ghost"
+                          icon="settings"
+                          onClick={() => abrirEditar(u)}
+                        >
+                          Editar
+                        </Btn>
+                        {u.id_usuario !== meuId && (
+                          <Btn
+                            size="sm"
+                            variant="ghost"
+                            icon="trash"
+                            onClick={() => handleExcluir(u)}
+                          >
+                            Excluir
+                          </Btn>
+                        )}
+                      </>
+                    ) : (
+                      <span
+                        title={
+                          u.id_usuario === meuId
+                            ? "Altere seus dados em Configurações."
+                            : MSG_SO_LEITURA
+                        }
+                      >
+                        <Badge color="gray">Somente leitura</Badge>
+                      </span>
+                    )}
                   </td>
                 </tr>
               ))}
@@ -528,7 +622,7 @@ export function UsersPage() {
               {usuarios.length === 0 && (
                 <tr>
                   <td
-                    colSpan={7}
+                    colSpan={8}
                     style={{
                       padding: "2rem",
                       textAlign: "center",
@@ -573,7 +667,19 @@ export function UsersPage() {
                 "Cadastrar equipamentos",
                 "Ver todos os chamados",
                 "Mapa de risco",
+                "Diagnóstico IA dos setores",
                 "Relatórios completos",
+              ],
+            },
+            {
+              role: "Gestor",
+              perms: [
+                "Gerenciar técnicos e operadores do seu setor",
+                "Cadastrar equipamentos no seu setor",
+                "Aprovar chamados do seu setor",
+                "Agendar preventivas do seu setor",
+                "Diagnóstico IA do seu setor",
+                "Mapa de risco",
               ],
             },
             {
@@ -670,10 +776,15 @@ export function UsersPage() {
             label="Função"
             value={form.perfil}
             onChange={(e) => setForm((f) => ({ ...f, perfil: e.target.value }))}
+            disabled={editandoASiMesmo}
           >
-            <option value="admin">Administrador</option>
-            <option value="tecnico">Técnico</option>
-            <option value="operador">Operador</option>
+            {Object.entries(PERFIL_LABELS)
+              .filter(([valor]) => !souGestor || PERFIS_DO_GESTOR.includes(valor))
+              .map(([valor, rotulo]) => (
+                <option key={valor} value={valor}>
+                  {rotulo}
+                </option>
+              ))}
           </Select>
           <Select
             label="Setor"
@@ -683,11 +794,14 @@ export function UsersPage() {
             }
           >
             <option value="">Selecione o setor...</option>
-            {/* Só setores ativos; o setor atual do usuário em edição continua
-                visível (marcado) mesmo se tiver sido desativado. */}
+            {/* Só setores ativos e que o usuário gere (o gestor, só os dele);
+                o setor atual do usuário em edição continua visível (marcado)
+                mesmo se tiver sido desativado. */}
             {setores
               .filter(
-                (s) => s.ativo !== false || String(s.id_setor) === form.id_setor,
+                (s) =>
+                  String(s.id_setor) === form.id_setor ||
+                  (s.ativo !== false && setoresGeridos.includes(s.id_setor)),
               )
               .map((s) => (
                 <option key={s.id_setor} value={String(s.id_setor)}>
@@ -696,8 +810,8 @@ export function UsersPage() {
               ))}
           </Select>
 
-          {/* Status — só exibe na edição */}
-          {editando && (
+          {/* Status — só exibe na edição (e não para a própria conta) */}
+          {editando && !editandoASiMesmo && (
             <Select
               label="Status"
               value={form.is_active ? "true" : "false"}

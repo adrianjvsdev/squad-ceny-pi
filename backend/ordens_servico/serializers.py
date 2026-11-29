@@ -2,7 +2,7 @@ from django.db import transaction
 from rest_framework import serializers
 from empresas.validators import validar_mesma_empresa
 from equipamentos.models import Equipamento
-from .models import DiagnosticoCausa, OrdemServico, TriagemIA
+from .models import DiagnosticoCausa, DiagnosticoSetor, OrdemServico, TriagemIA
 from .services import OrdemServicoService
 from .triagem_ia import (
     TAMANHO_MAX_JUSTIFICATIVA,
@@ -10,6 +10,30 @@ from .triagem_ia import (
     TAMANHO_MIN_TEXTO,
     limpar_texto,
 )
+
+
+class DiagnosticoSetorSerializer(serializers.ModelSerializer):
+    """Diagnostico do setor por IA (somente leitura; nasce pela acao gerar)."""
+
+    gerado_por_nome = serializers.CharField(
+        source="gerado_por.nome", read_only=True, allow_null=True
+    )
+
+    class Meta:
+        model = DiagnosticoSetor
+        fields = [
+            "id_diagnostico_setor",
+            "nivel_atencao",
+            "resumo",
+            "problemas",
+            "recomendacoes",
+            "limitacoes",
+            "contexto_usado",
+            "modelo_usado",
+            "gerado_em",
+            "gerado_por_nome",
+        ]
+        read_only_fields = fields
 
 
 class TriagemIASerializer(serializers.ModelSerializer):

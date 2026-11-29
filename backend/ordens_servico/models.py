@@ -262,3 +262,49 @@ class DiagnosticoCausa(models.Model):
 
     def __str__(self):
         return f"Diagnóstico da OS#{self.id_os_id}: {self.causa_provavel}"
+
+
+class DiagnosticoSetor(models.Model):
+    """Diagnostico geral de um setor gerado por IA a partir das OS vigentes e
+    do historico recente (ver ordens_servico/diagnostico_setor_ia.py).
+
+    E uma leitura de apoio para quem gere o setor: nao altera nenhuma OS.
+    Cada geracao vira um registro novo; a tela mostra o mais recente."""
+
+    class NivelAtencao(models.TextChoices):
+        BAIXO = "baixo", "Baixo"
+        MEDIO = "medio", "Médio"
+        ALTO = "alto", "Alto"
+
+    id_diagnostico_setor = models.AutoField(primary_key=True)
+    setor = models.ForeignKey(
+        "empresas.Setor",
+        on_delete=models.CASCADE,
+        related_name="diagnosticos_ia",
+        db_column="id_setor",
+    )
+    nivel_atencao = models.CharField(max_length=10, choices=NivelAtencao.choices)
+    resumo = models.TextField()
+    # [{"titulo", "descricao", "gravidade", "equipamentos": [tag], "ordens": [id_os]}]
+    problemas = models.JSONField(default=list)
+    recomendacoes = models.JSONField(default=list)
+    limitacoes = models.TextField(blank=True, default="")
+    # O que foi enviado a IA (contagens), para a tela dizer em que se baseou.
+    contexto_usado = models.JSONField(default=dict)
+    modelo_usado = models.CharField(max_length=100)
+    gerado_em = models.DateTimeField(auto_now_add=True)
+    gerado_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="diagnosticos_setor_gerados",
+        db_column="id_gerado_por",
+    )
+
+    class Meta:
+        db_table = "diagnosticos_setor"
+        ordering = ["-gerado_em", "-id_diagnostico_setor"]
+
+    def __str__(self):
+        return f"Diagnóstico do setor {self.setor_id} ({self.gerado_em:%d/%m/%Y})"

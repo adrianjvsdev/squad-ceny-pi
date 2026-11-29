@@ -12,24 +12,35 @@ export async function getUsuarioAtual() {
   return data;
 }
 
+// Ids dos setores em que o usuário pode cadastrar e alterar: todos os da
+// empresa (admin), os do gestor ou nenhum (técnico e operador).
+export async function getSetoresGeridos() {
+  const { setores_geridos } = await getUsuarioAtual();
+  return setores_geridos ?? [];
+}
+
 export async function updateProfile(payload) {
   const { data } = await api.patch("/api/usuarios/update_profile/", payload);
   return data;
 }
 
-export async function createUsuario({
-  nome,
-  email,
-  password,
-  perfil,
-  id_empresa,
-}) {
+// id_setor cria o vínculo junto com o usuário (obrigatório para o gestor).
+export async function createUsuario({ nome, email, password, perfil, id_setor }) {
   const { data } = await api.post("/api/usuarios/", {
     nome,
     email,
     password,
     perfil,
-    ...(id_empresa ? { id_empresa } : {}),
+    ...(id_setor ? { id_setor: Number(id_setor) } : {}),
+  });
+  return data;
+}
+
+// Tudo ou nada: se algum não puder ser alterado, a API devolve 400 e nada muda.
+export async function alterarStatusUsuariosEmLote(ids, isActive) {
+  const { data } = await api.post("/api/usuarios/status-em-lote/", {
+    ids,
+    is_active: isActive,
   });
   return data;
 }

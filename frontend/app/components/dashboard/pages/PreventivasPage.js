@@ -18,6 +18,7 @@ import {
 import { SITUACAO_PLANO } from "@/lib/preventivas";
 import { getSetores } from "@/lib/setores";
 import { getUsuarioSetores } from "@/lib/usuarios";
+import { podeGerir } from "@/lib/auth";
 import { Btn, Input, Select } from "@/app/components/ui";
 import { AgendarManutencaoModal } from "../AgendarManutencaoModal";
 import { ConfirmarAcaoModal } from "../ConfirmarAcaoModal";
@@ -124,7 +125,8 @@ function Checkbox({ checked, onChange, children }) {
 }
 
 export function PreventivasPage({ userType }) {
-  const isAdmin = userType === "admin";
+  // Admin ou gestor (o backend limita o gestor aos setores dele).
+  const isAdmin = podeGerir(userType);
   const hoje = hojeISO();
 
   // ─── Filtros e visão ────────────────────────────────────────────────────
@@ -312,7 +314,7 @@ export function PreventivasPage({ userType }) {
       corpo: (
         <>
           A execução de <strong>{formatarData(confirmacao.plano.proxima_execucao)}</strong> fica registrada como
-          pulada pelo administrador (não conta na aderência) e a próxima passa para{" "}
+          pulada manualmente (não conta na aderência) e a próxima passa para{" "}
           <strong>
             {formatarData(somarDias(confirmacao.plano.proxima_execucao, confirmacao.plano.periodicidade_dias))}
           </strong>
@@ -344,7 +346,7 @@ export function PreventivasPage({ userType }) {
           <p style={{ margin: "4px 0 0", fontSize: "0.85rem", color: C.gray500 }}>
             {isAdmin
               ? "Planeje as preventivas, acompanhe o que vence e meça se o plano está sendo cumprido."
-              : "Acompanhe as preventivas dos seus setores. Só administradores agendam e alteram planos."}
+              : "Acompanhe as preventivas dos seus setores. Só administradores e gestores agendam e alteram planos."}
           </p>
         </div>
         {isAdmin && (

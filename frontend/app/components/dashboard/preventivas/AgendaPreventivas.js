@@ -8,7 +8,7 @@ import { Badge } from "@/app/components/ui";
 const MOTIVOS = {
   os_em_aberto: "a OS anterior ainda estava em aberto",
   atrasada: "substituída pela ocorrência mais recente",
-  manual: "pulada pelo administrador",
+  manual: "pulada manualmente",
 };
 
 function DataItem({ valor }) {

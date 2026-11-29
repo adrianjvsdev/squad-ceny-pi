@@ -4,6 +4,7 @@ from django.utils import timezone
 from rest_framework import serializers
 from empresas.validators import validar_mesma_empresa
 from equipamentos.models import Equipamento
+from usuarios import escopo
 from usuarios.models import UsuarioSetor
 from .indicadores import concluida_no_prazo
 from .models import AnomaliaIoT, ExecucaoPlano, PlanoManutencao
@@ -12,6 +13,7 @@ from .models import AnomaliaIoT, ExecucaoPlano, PlanoManutencao
 # indicadores de "proximos 7 dias").
 DIAS_VENCE_EM_BREVE = 7
 TAMANHO_MAX_INSTRUCOES = 2000
+MSG_SETOR_FORA_DO_ESCOPO = "Você só pode agendar nos setores que gerencia."
 
 
 class PlanoManutencaoSerializer(serializers.ModelSerializer):
@@ -124,6 +126,8 @@ class PlanoManutencaoSerializer(serializers.ModelSerializer):
             )
             if value.perfil_no_setor != UsuarioSetor.PerfilSetor.TECNICO:
                 raise serializers.ValidationError("O vínculo selecionado não é de técnico.")
+            if not escopo.gere_setor(self.context["request"].user, value.id_setor_id):
+                raise serializers.ValidationError(MSG_SETOR_FORA_DO_ESCOPO)
         return value
 
     def validate_id_equipamento(self, value):
@@ -132,6 +136,8 @@ class PlanoManutencaoSerializer(serializers.ModelSerializer):
             value.empresa_id,
             "Você não pode usar um equipamento fora da sua empresa.",
         )
+        if not escopo.gere_setor(self.context["request"].user, value.id_setor_id):
+            raise serializers.ValidationError(MSG_SETOR_FORA_DO_ESCOPO)
         trocou = self.instance is None or self.instance.id_equipamento_id != value.pk
         if trocou and value.status == Equipamento.Status.INATIVO:
             raise serializers.ValidationError(

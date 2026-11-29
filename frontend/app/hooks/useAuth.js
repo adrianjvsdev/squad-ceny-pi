@@ -12,7 +12,7 @@ import { isTokenValid, getUserProfile, clearTokens } from "@/lib/auth";
  * Retorna { profile, loading } para o componente pai.
  *
  * profile = { id, role, email, name }
- * role    = "admin" | "tecnico" | "operador"
+ * role    = "admin" | "gestor" | "tecnico" | "operador"
  */
 export function useAuth() {
   const router = useRouter();

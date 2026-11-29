@@ -1,3 +1,5 @@
+from django.db.models import Q
+
 from ordens_servico.models import OrdemServico
 from usuarios.models import Usuario, UsuarioSetor
 
@@ -41,7 +43,8 @@ class NotificacaoService:
 
     @staticmethod
     def notificar_abertura(ordem: OrdemServico) -> None:
-        """Avisa os demais admins da empresa que uma OS esta aguardando decisao.
+        """Avisa os admins da empresa e os gestores do setor do equipamento
+        (menos quem abriu) que uma OS esta aguardando decisao.
 
         So e chamado ao criar uma OS pela API (sempre com solicitante: o
         usuario autenticado); OS geradas pelo sistema usam notificar_os_sistema.
@@ -50,10 +53,9 @@ class NotificacaoService:
             return
 
         solicitante = ordem.solicitante
-        admins = Usuario.objects.filter(
-            perfil=Usuario.Perfil.ADMIN,
-            id_empresa=solicitante.id_empresa,
-            is_active=True,
+        admins = NotificacaoService._gestao_ativa(
+            solicitante.id_empresa_id,
+            ordem.id_equipamento.id_setor_id if ordem.id_equipamento_id else None,
         ).exclude(pk=solicitante.pk)
 
         Notificacao.objects.bulk_create(
@@ -69,9 +71,10 @@ class NotificacaoService:
 
     @staticmethod
     def notificar_os_sistema(ordem: OrdemServico) -> None:
-        """Avisa os admins da empresa do equipamento que o sistema gerou uma
-        OS (ex.: preventiva agendada) que aguarda decisao. Sem isso a OS fica
-        parada na fila, porque nao ha solicitante para disparar o aviso."""
+        """Avisa os admins da empresa do equipamento e os gestores do setor
+        que o sistema gerou uma OS (ex.: preventiva agendada) que aguarda
+        decisao. Sem isso a OS fica parada na fila, porque nao ha solicitante
+        para disparar o aviso."""
         if not ordem.requer_aprovacao_admin or ordem.id_equipamento is None:
             return
 
@@ -83,17 +86,19 @@ class NotificacaoService:
                 f"OS #{ordem.id_os} aguardando aprovação",
                 f"Gerada automaticamente pelo sistema: {ordem.titulo}",
             )
-            for admin in NotificacaoService._admins_ativos(
-                ordem.id_equipamento.empresa_id
+            for admin in NotificacaoService._gestao_ativa(
+                ordem.id_equipamento.empresa_id, ordem.id_equipamento.id_setor_id
             )
         )
 
     @staticmethod
     def notificar_plano_vencendo(plano, hoje) -> None:
-        """Avisa os admins da empresa e o tecnico sugerido de que a proxima
-        ocorrencia de um plano preventivo esta chegando."""
+        """Avisa os admins da empresa, os gestores do setor e o tecnico
+        sugerido de que a proxima ocorrencia de um plano preventivo esta chegando."""
         equipamento = plano.id_equipamento
-        destinatarios = list(NotificacaoService._admins_ativos(equipamento.empresa_id))
+        destinatarios = list(
+            NotificacaoService._gestao_ativa(equipamento.empresa_id, equipamento.id_setor_id)
+        )
         if plano.tecnico_sugerido_id is not None:
             tecnico = plano.tecnico_sugerido.id_usuario
             if tecnico.is_active and tecnico not in destinatarios:
@@ -114,14 +119,19 @@ class NotificacaoService:
         )
 
     @staticmethod
-    def _admins_ativos(empresa_id):
+    def _gestao_ativa(empresa_id, setor_id=None):
+        """Quem decide sobre as OS de um setor: os admins ativos da empresa e
+        os gestores ativos vinculados ao setor."""
         if empresa_id is None:
             return Usuario.objects.none()
+        quem_gere = Q(perfil=Usuario.Perfil.ADMIN)
+        if setor_id is not None:
+            quem_gere |= Q(
+                perfil=Usuario.Perfil.GESTOR, usuariosetor_set__id_setor_id=setor_id
+            )
         return Usuario.objects.filter(
-            perfil=Usuario.Perfil.ADMIN,
-            id_empresa_id=empresa_id,
-            is_active=True,
-        )
+            quem_gere, id_empresa_id=empresa_id, is_active=True
+        ).distinct()
 
     @staticmethod
     def notificar_aprovacao(
@@ -132,7 +142,7 @@ class NotificacaoService:
         OS geradas pelo sistema (preventiva/IoT) nao tem solicitante.
         """
         if ordem.solicitante is not None:
-            mensagem = "Sua ordem de servico foi aprovada pelo administrador."
+            mensagem = "Sua ordem de servico foi aprovada."
             if tecnico_vinculo is not None:
                 mensagem = (
                     "Sua ordem de servico foi aprovada e atribuida ao tecnico "
@@ -165,7 +175,7 @@ class NotificacaoService:
                 ordem,
                 Notificacao.Tipo.OS_ATUALIZADA,
                 f"OS #{ordem.id_os} rejeitada",
-                "Sua ordem de servico foi rejeitada pelo administrador.",
+                "Sua ordem de servico foi rejeitada.",
             )
 
     @staticmethod
@@ -177,7 +187,7 @@ class NotificacaoService:
                 ordem,
                 Notificacao.Tipo.OS_ATUALIZADA,
                 f"OS #{ordem.id_os} reaberta",
-                "Sua ordem de servico foi reaberta pelo administrador.",
+                "Sua ordem de servico foi reaberta.",
             )
 
     @staticmethod
