@@ -13,7 +13,7 @@ import {
   Select,
 } from "@/app/components/ui";
 import { useSelecaoEmLote } from "@/app/hooks/useSelecaoEmLote";
-import { podeGerir } from "@/lib/auth";
+import { PERFIS, podeGerir } from "@/lib/auth";
 import { getSetores, createSetor } from "@/lib/setores";
 import * as equipamentosAPI from "@/lib/equipamentos";
 import { formatarData } from "@/lib/datas";
@@ -196,7 +196,7 @@ export function InventoryPage({ userType }) {
   // Admin e gestor gerem equipamentos (o gestor, só nos setores dele: o
   // backend garante). Cadastrar setor é da empresa toda: só o admin.
   const gere = podeGerir(userType);
-  const souAdmin = gere;
+  const souAdmin = userType === PERFIS.ADMIN;
   // ─── Equipamentos e tipos ──────────────────────────────────────────────────
   const [equipamentos, setEquipamentos] = useState([]);
   const [tipos, setTipos] = useState({});
