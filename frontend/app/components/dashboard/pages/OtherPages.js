@@ -8,6 +8,7 @@ import { buildRiskZones, normalizeApiList } from "@/lib/riskMap";
 import { getSetores, updateSetor } from "@/lib/setores";
 import { getUsuarioAtual, updateProfile } from "@/lib/usuarios";
 import { Badge, Btn, Ico, Input, IoTBadge, Modal } from "@/app/components/ui";
+import { DiagnosticoSetorModal } from "../DiagnosticoSetorModal";
 
 function parseApiError(error, fallback) {
   const detail = error?.response?.data;
@@ -40,6 +41,9 @@ export function RiskMapPage({ userType }) {
   const [salvandoSetor, setSalvandoSetor] = useState(false);
   const [erroSetor, setErroSetor] = useState(null);
   const [alterandoSetorAtivo, setAlterandoSetorAtivo] = useState(false);
+
+  // Diagnóstico do setor por IA (zona aberta no modal, ou null)
+  const [diagnosticoDe, setDiagnosticoDe] = useState(null);
 
   const riskColors = {
     low: {
@@ -244,7 +248,10 @@ export function RiskMapPage({ userType }) {
             fontSize: "0.82rem",
           }}
         >
-          Nenhum setor cadastrado.
+          {/* Fora o admin, cada usuário só recebe os setores em que tem vínculo. */}
+          {userType === "admin"
+            ? "Nenhum setor cadastrado."
+            : "Você ainda não está vinculado a nenhum setor. Peça ao administrador para vincular você."}
         </div>
       );
     }
@@ -530,6 +537,18 @@ export function RiskMapPage({ userType }) {
                   </Btn>
                 </div>
               )}
+              {selectedZone.ativo && (
+                <Btn
+                  size="sm"
+                  variant="secondary"
+                  icon="sparkle"
+                  onClick={() => setDiagnosticoDe(selectedZone)}
+                  style={{ width: "100%", justifyContent: "center", marginBottom: "0.75rem" }}
+                  title="Panorama dos problemas do setor, gerado por IA a partir das OS"
+                >
+                  Diagnóstico IA
+                </Btn>
+              )}
               {selectedZone.alerts > 0 && (
                 <div
                   style={{
@@ -774,6 +793,11 @@ export function RiskMapPage({ userType }) {
           </div>
         </div>
       </div>
+
+      <DiagnosticoSetorModal
+        setor={diagnosticoDe}
+        onClose={() => setDiagnosticoDe(null)}
+      />
 
       <Modal
         open={!!setorEmEdicao}

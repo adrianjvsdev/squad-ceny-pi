@@ -24,44 +24,44 @@ const ALL_MENU = [
     label: "Visão Geral",
     icon: "monitor",
     page: "overview",
-    roles: ["admin", "tecnico", "operador"],
+    roles: ["admin", "gestor", "tecnico", "operador"],
   },
   {
     label: "Chamados",
     icon: "ticket",
     page: "tickets",
-    roles: ["admin", "tecnico", "operador"],
+    roles: ["admin", "gestor", "tecnico", "operador"],
   },
   {
     label: "Inventário",
     icon: "db",
     page: "inventory",
-    roles: ["admin", "tecnico", "operador"],
+    roles: ["admin", "gestor", "tecnico", "operador"],
   },
   {
     label: "Preventivas",
     icon: "calendar",
     page: "preventivas",
-    roles: ["admin", "tecnico", "operador"],
+    roles: ["admin", "gestor", "tecnico", "operador"],
   },
   {
     label: "Relatórios",
     icon: "chart",
     page: "reports",
-    roles: ["admin", "tecnico", "operador"],
+    roles: ["admin", "gestor", "tecnico", "operador"],
   },
   {
     label: "Mapa de Risco",
     icon: "map",
     page: "riskmap",
-    roles: ["admin", "tecnico", "operador"],
+    roles: ["admin", "gestor", "tecnico", "operador"],
   },
-  { label: "Usuários", icon: "users", page: "users", roles: ["admin"] },
+  { label: "Usuários", icon: "users", page: "users", roles: ["admin", "gestor"] },
   {
     label: "Configurações",
     icon: "settings",
     page: "settings",
-    roles: ["admin", "tecnico", "operador"],
+    roles: ["admin", "gestor", "tecnico", "operador"],
   },
 ];
 
@@ -91,7 +91,7 @@ function PageContent({ page, perfil, profile, onProfileUpdate }) {
     case "riskmap":
       return <RiskMapPage userType={perfil} />;
     case "users":
-      return <UsersPage />;
+      return <UsersPage userType={perfil} profile={profile} />;
     case "settings":
       return <SettingsPage onProfileUpdate={onProfileUpdate} />;
     default:

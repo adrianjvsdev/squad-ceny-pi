@@ -7,6 +7,7 @@ import { CenyLogo } from "../../brand/CenyLogo";
 
 const PERFIL_NOMES = {
   admin: "Administrador",
+  gestor: "Gestor",
   tecnico: "Técnico",
   operador: "Operador",
 };

@@ -6,6 +6,7 @@ import { formatarData } from "@/lib/datas";
 import { listEquipamentos } from "@/lib/equipamentos";
 import { getSetores } from "@/lib/setores";
 import { getUsuarioSetores } from "@/lib/usuarios";
+import { podeGerir } from "@/lib/auth";
 import {
   aprovarOrdemServico,
   concluirOrdemServico,
@@ -98,7 +99,7 @@ export function TicketsPage({ userType, profile }) {
   // Conclusão com pré-diagnóstico: hipótese confirmada ("hipotese_N" | "outra").
   const [causaConfirmada, setCausaConfirmada] = useState("");
   const [causaReal, setCausaReal] = useState("");
-  // Acerto da IA nos pré-diagnósticos (faixa só do admin).
+  // Acerto da IA nos pré-diagnósticos (faixa só de admin e gestor).
   const [indicadoresIA, setIndicadoresIA] = useState(null);
   const [processandoInicio, setProcessandoInicio] = useState(false);
   const [processandoConclusao, setProcessandoConclusao] = useState(false);
@@ -186,7 +187,7 @@ export function TicketsPage({ userType, profile }) {
     setErroRecursos(null);
     try {
       const requests = [listEquipamentos(), getSetores()];
-      if (userType === "admin") {
+      if (podeGerir(userType)) {
         requests.push(getUsuarioSetores());
       }
 
@@ -194,7 +195,7 @@ export function TicketsPage({ userType, profile }) {
         await Promise.all(requests);
       setEquipamentos(equipamentosData);
       setSetores(setoresData);
-      if (userType === "admin") {
+      if (podeGerir(userType)) {
         setTecnicosDisponiveis(
           vinculosData.filter(
             (v) =>
@@ -220,7 +221,7 @@ export function TicketsPage({ userType, profile }) {
   }, [userType]);
 
   const carregarIndicadoresIA = useCallback(async () => {
-    if (userType !== "admin") return;
+    if (!podeGerir(userType)) return;
     try {
       setIndicadoresIA(await indicadoresDiagnosticoCausa());
     } catch {
@@ -261,11 +262,11 @@ export function TicketsPage({ userType, profile }) {
         : "amber";
 
   const podeAprovarSelecionada =
-    userType === "admin" &&
+    podeGerir(userType) &&
     selected?.requerAprovacao &&
     selected?.statusRaw === "aberta";
   const podeReabrirSelecionada =
-    userType === "admin" &&
+    podeGerir(userType) &&
     (selected?.statusRaw === "cancelada" || selected?.statusRaw === "concluida");
 
   const tecnicoEhResponsavel =
@@ -282,15 +283,16 @@ export function TicketsPage({ userType, profile }) {
     selected?.statusRaw === "em_andamento" &&
     Boolean(selected?.dataInicio);
 
-  // Pré-diagnóstico: gerar (admin ou técnico atribuído) e descartar (admin)
+  // Pré-diagnóstico: gerar (admin, gestor ou técnico atribuído) e descartar
+  // (admin ou gestor)
   // só com a OS aberta ou em andamento, como no backend.
   const osEmCurso = ["aberta", "em_andamento"].includes(selected?.statusRaw);
   const podeGerarDiagnostico =
     osEmCurso &&
     !selected?.diagnosticoCausa &&
     selected?.idEquipamento != null &&
-    (userType === "admin" || tecnicoEhResponsavel);
-  const podeDescartarDiagnostico = osEmCurso && userType === "admin";
+    (podeGerir(userType) || tecnicoEhResponsavel);
+  const podeDescartarDiagnostico = osEmCurso && podeGerir(userType);
 
   // Troca a OS na lista e no detalhe aberto pela versão devolvida pela API.
   function atualizarOrdem(atualizada) {
@@ -486,7 +488,7 @@ export function TicketsPage({ userType, profile }) {
   }
 
   async function handleDesativarAbertas() {
-    if (userType !== "admin") return;
+    if (!podeGerir(userType)) return;
     const ok = confirm("Desativar todas as OS abertas, exceto as de IoT?");
     if (!ok) return;
 
@@ -518,7 +520,7 @@ export function TicketsPage({ userType, profile }) {
           </p>
         </div>
         <div style={{ display: "flex", gap: 8 }}>
-          {userType === "admin" && (
+          {podeGerir(userType) && (
             <Btn
               variant="ghost"
               onClick={handleDesativarAbertas}
@@ -774,7 +776,7 @@ export function TicketsPage({ userType, profile }) {
               </p>
             )}
 
-            {userType === "admin" &&
+            {podeGerir(userType) &&
               (podeAprovarSelecionada ? (
                 <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
                   <Select
@@ -823,7 +825,7 @@ export function TicketsPage({ userType, profile }) {
                   </div>
                 ) : (
                   <p style={{ margin: 0, fontSize: "0.78rem", color: C.gray500 }}>
-                    Esta OS não requer aprovação do admin.
+                    Esta OS não requer aprovação.
                   </p>
                 )
               ))}

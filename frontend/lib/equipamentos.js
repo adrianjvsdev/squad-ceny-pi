@@ -21,6 +21,12 @@ export async function atualizarEquipamento(id, equipamento) {
   return data;
 }
 
+// Tudo ou nada: se algum não puder ser alterado, a API devolve 400 e nada muda.
+export async function alterarStatusEquipamentosEmLote(ids, status) {
+  const { data } = await api.post("/api/equipamentos/status-em-lote/", { ids, status });
+  return data;
+}
+
 export async function deletarEquipamento(id) {
   await api.delete(`/api/equipamentos/${id}/`);
   return true;

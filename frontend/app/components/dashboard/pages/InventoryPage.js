@@ -5,17 +5,21 @@ import { C, NOME_MAX_LENGTH } from "@/lib/constants";
 import {
   Badge,
   Btn,
+  Checkbox,
   Ico,
   Input,
   IoTBadge,
   Modal,
   Select,
 } from "@/app/components/ui";
+import { useSelecaoEmLote } from "@/app/hooks/useSelecaoEmLote";
+import { podeGerir } from "@/lib/auth";
 import { getSetores, createSetor } from "@/lib/setores";
 import * as equipamentosAPI from "@/lib/equipamentos";
 import { formatarData } from "@/lib/datas";
 import { listPlanos } from "@/lib/planosManutencao";
-import { getUsuarioSetores } from "@/lib/usuarios";
+import { getSetoresGeridos, getUsuarioSetores } from "@/lib/usuarios";
+import { AcoesEmLote } from "../AcoesEmLote";
 import { AgendarManutencaoModal } from "../AgendarManutencaoModal";
 import { PlanosDoEquipamento } from "../preventivas/PlanosDoEquipamento";
 import { PrazoManutencao } from "../preventivas/PrazoManutencao";
@@ -189,6 +193,10 @@ function EquipmentTooltip({ equip }) {
 }
 
 export function InventoryPage({ userType }) {
+  // Admin e gestor gerem equipamentos (o gestor, só nos setores dele: o
+  // backend garante). Cadastrar setor é da empresa toda: só o admin.
+  const gere = podeGerir(userType);
+  const souAdmin = gere;
   // ─── Equipamentos e tipos ──────────────────────────────────────────────────
   const [equipamentos, setEquipamentos] = useState([]);
   const [tipos, setTipos] = useState({});
@@ -206,6 +214,7 @@ export function InventoryPage({ userType }) {
 
   // ─── Setores ──────────────────────────────────────────────────────────────
   const [setores, setSetores] = useState([]);
+  const [setoresGeridos, setSetoresGeridos] = useState([]); // ids
   const [loadingSetores, setLoadingSetores] = useState(true);
   const [showSectorModal, setShowSectorModal] = useState(false);
   const [showEquipModal, setShowEquipModal] = useState(false);
@@ -261,6 +270,14 @@ export function InventoryPage({ userType }) {
     carregarSetores();
   }, [carregarSetores]);
 
+  // Setores em que o usuário pode cadastrar ou mover equipamentos.
+  useEffect(() => {
+    if (!gere) return;
+    getSetoresGeridos()
+      .then(setSetoresGeridos)
+      .catch((err) => console.error("Erro ao carregar setores geridos:", err));
+  }, [gere]);
+
   // ─── Carregar equipamentos ──────────────────────────────────────────────────
 
   const carregarEquipamentos = useCallback(async () => {
@@ -298,13 +315,13 @@ export function InventoryPage({ userType }) {
     carregarEquipamentos();
   }, [carregarEquipamentos]);
 
-  // Técnicos para o "técnico sugerido" do agendamento (só o admin agenda).
+  // Técnicos para o "técnico sugerido" do agendamento (admin ou gestor agenda).
   useEffect(() => {
-    if (userType !== "admin") return;
+    if (!gere) return;
     getUsuarioSetores()
       .then(setTecnicos)
       .catch((err) => console.error("Erro ao carregar técnicos:", err));
-  }, [userType]);
+  }, [gere]);
 
   // ─── Handlers agendamento ──────────────────────────────────────────────────
 
@@ -585,10 +602,35 @@ export function InventoryPage({ userType }) {
   const statusColor = (s) =>
     s === "Operacional" ? "green" : s === "Em Manutenção" ? "amber" : "red";
 
-  // Setor inativo não recebe equipamento; na edição, o setor atual continua na lista.
+  // Setor inativo ou que o usuário não gere não recebe equipamento; na
+  // edição, o setor atual continua na lista.
   const setoresDisponiveis = setores.filter(
-    (s) => s.ativo !== false || String(s.id_setor) === formEquip.id_setor,
+    (s) =>
+      String(s.id_setor) === formEquip.id_setor ||
+      (s.ativo !== false && setoresGeridos.includes(s.id_setor)),
   );
+
+  // ─── Seleção em lote (desativar / reativar) ───────────────────────────────
+
+  const selecao = useSelecaoEmLote(filtered, (e) => e.id_equipamento);
+
+  async function alterarStatusEmLote(ativo) {
+    const status = ativo ? "ativo" : "inativo";
+    const ids = selecao.ids;
+    await equipamentosAPI.alterarStatusEquipamentosEmLote(ids, status);
+    // Atualiza só as linhas alteradas, como na ação individual.
+    setEquipamentos((prev) =>
+      prev.map((e) =>
+        ids.includes(e.id_equipamento)
+          ? {
+              ...e,
+              status: equipamentosAPI.mapStatusBackendParaUI(status),
+              statusBackend: status,
+            }
+          : e,
+      ),
+    );
+  }
 
   // ─── Render ────────────────────────────────────────────────────────────────
 
@@ -622,11 +664,13 @@ export function InventoryPage({ userType }) {
               : `${filtered.length} equipamentos encontrados`}
           </p>
         </div>
-        {userType === "admin" && (
+        {gere && (
           <div style={{ display: "flex", gap: 8 }}>
-            <Btn variant="ghost" onClick={abrirModalSetor} icon="sector">
-              Cadastrar Setor
-            </Btn>
+            {souAdmin && (
+              <Btn variant="ghost" onClick={abrirModalSetor} icon="sector">
+                Cadastrar Setor
+              </Btn>
+            )}
             <Btn variant="ghost" onClick={abrirModalTipo} icon="plus">
               Cadastrar Tipo
             </Btn>
@@ -764,6 +808,16 @@ export function InventoryPage({ userType }) {
         </div>
       )}
 
+      {gere && (
+        <AcoesEmLote
+          quantidade={selecao.ids.length}
+          rotulo={{ singular: "equipamento", plural: "equipamentos" }}
+          impactoDesativar="deixarão de gerar ordens preventivas e alertas IoT e não poderão receber novas ordens de serviço. Equipamento com OS em aberto não pode ser desativado."
+          onAlterar={alterarStatusEmLote}
+          onLimpar={selecao.limpar}
+        />
+      )}
+
       {/* Equipment Table */}
       {!loadingEquipamentos && !erroEquipamentos && (
         <div
@@ -783,6 +837,24 @@ export function InventoryPage({ userType }) {
           >
             <thead>
               <tr style={{ background: C.gray50 }}>
+                {gere && (
+                  <th
+                    style={{
+                      width: 36,
+                      padding: "0.65rem 0 0.65rem 1rem",
+                      borderBottom: `1px solid ${C.gray200}`,
+                    }}
+                  >
+                    <Checkbox
+                      checked={selecao.todos}
+                      indeterminado={selecao.parcial}
+                      onChange={selecao.alternarTodos}
+                      disabled={selecao.nenhumSelecionavel}
+                      aria-label="Selecionar todos os equipamentos exibidos"
+                      title="Selecionar todos os exibidos (respeita a busca e o filtro)"
+                    />
+                  </th>
+                )}
                 {[
                   "ID",
                   "Equipamento",
@@ -822,6 +894,15 @@ export function InventoryPage({ userType }) {
                         : "none",
                   }}
                 >
+                  {gere && (
+                    <td style={{ padding: "0.75rem 0 0.75rem 1rem" }}>
+                      <Checkbox
+                        checked={selecao.marcado(eq.id_equipamento)}
+                        onChange={() => selecao.alternar(eq.id_equipamento)}
+                        aria-label={`Selecionar ${eq.name}`}
+                      />
+                    </td>
+                  )}
                   <td
                     style={{
                       padding: "0.75rem 1rem",
@@ -880,7 +961,7 @@ export function InventoryPage({ userType }) {
                       >
                         Ver
                       </Btn>
-                      {userType === "admin" && (
+                      {gere && (
                         <Btn
                           size="sm"
                           variant="ghost"
@@ -900,7 +981,7 @@ export function InventoryPage({ userType }) {
                           Agendar
                         </Btn>
                       )}
-                      {userType === "admin" && (
+                      {gere && (
                         <Btn
                           size="sm"
                           variant="ghost"
@@ -910,7 +991,7 @@ export function InventoryPage({ userType }) {
                           Editar
                         </Btn>
                       )}
-                      {userType === "admin" && (
+                      {gere && (
                         <Btn
                           size="sm"
                           variant={
@@ -998,7 +1079,7 @@ export function InventoryPage({ userType }) {
               idEquipamento={selectedEquip.id_equipamento}
               podeAgendar={selectedEquip.statusBackend !== "inativo" && Boolean(selectedEquip.id_setor)}
               onAgendar={
-                userType === "admin"
+                gere
                   ? () =>
                       setAgendar({
                         open: true,
@@ -1008,7 +1089,7 @@ export function InventoryPage({ userType }) {
                   : undefined
               }
               onEditar={
-                userType === "admin"
+                gere
                   ? (plano) => setAgendar({ open: true, idEquipamento: null, plano })
                   : undefined
               }

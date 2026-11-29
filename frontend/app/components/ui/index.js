@@ -144,12 +144,43 @@ export function Tooltip({ text, children }) {
 }
 
 // ============================================================
+// CHECKBOX
+// ============================================================
+// indeterminado: seleção parcial (ex.: o "selecionar todos" do cabeçalho).
+export function Checkbox({ checked, indeterminado = false, onChange, ...resto }) {
+  const ref = useRef(null);
+
+  useEffect(() => {
+    if (ref.current) ref.current.indeterminate = indeterminado && !checked;
+  }, [indeterminado, checked]);
+
+  return (
+    <input
+      ref={ref}
+      type="checkbox"
+      checked={checked}
+      onChange={onChange}
+      style={{
+        width: 15,
+        height: 15,
+        margin: 0,
+        accentColor: C.blue,
+        cursor: resto.disabled ? "not-allowed" : "pointer",
+      }}
+      {...resto}
+    />
+  );
+}
+
+// ============================================================
 // MODAL
 // ============================================================
 // Modais abertos, do mais antigo ao do topo: o Esc fecha só o do topo.
 const pilhaModais = [];
 
-// bloquearFechamento: ignora Esc, clique fora e o X (ex.: enquanto salva).
+// Fecha só pelo X ou pelo Esc: o clique fora não fecha, para um clique sem
+// querer não descartar um formulário preenchido.
+// bloquearFechamento: ignora o Esc e o X (ex.: enquanto salva).
 export function Modal({
   open,
   onClose,
@@ -210,7 +241,6 @@ export function Modal({
         padding: 16,
         animation: "fadeIn 0.15s ease",
       }}
-      onClick={fechar}
     >
       <div
         ref={caixaRef}

@@ -49,21 +49,30 @@ export function decodeToken(token) {
 // ─────────────────────────────────────────────
 //  Perfis do sistema
 //  Espelhados do modelo Usuario.Perfil no Django:
-//    "admin"    → Administrador (acesso total)
+//    "admin"    → Administrador (acesso total à empresa)
+//    "gestor"   → Gestor        (poderes do admin, só nos setores dele)
 //    "tecnico"  → Técnico       (acesso gerencial/operacional)
 //    "operador" → Operador      (acesso básico)
 // ─────────────────────────────────────────────
 export const PERFIS = {
   ADMIN: "admin",
+  GESTOR: "gestor",
   TECNICO: "tecnico",
   OPERADOR: "operador",
 };
 
 export const PERFIL_LABELS = {
   admin: "ADMINISTRADOR",
+  gestor: "GESTOR",
   tecnico: "TÉCNICO",
   operador: "OPERADOR",
 };
+
+// Admin ou gestor: vê as ações de gestão (o backend limita o gestor aos
+// setores dele). Ações da empresa toda (setores) continuam só do admin.
+export function podeGerir(perfil) {
+  return perfil === PERFIS.ADMIN || perfil === PERFIS.GESTOR;
+}
 
 // ─────────────────────────────────────────────
 //  Retorna o perfil do usuário logado a partir do JWT.
