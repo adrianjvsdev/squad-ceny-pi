@@ -21,6 +21,7 @@ from django.db.models import Avg, Count, Q
 from django.utils import timezone
 
 from manutencao.models import AnomaliaIoT, PlanoManutencao
+from usuarios import escopo
 from usuarios.models import Usuario
 
 from .models import DiagnosticoCausa, OrdemServico, TriagemIA
@@ -161,8 +162,9 @@ SCHEMA_RESPOSTA = {
 
 
 def pode_gerar(usuario, ordem) -> bool:
-    """Admin (a OS ja vem filtrada pela empresa) ou o tecnico atribuido."""
-    if usuario.perfil == Usuario.Perfil.ADMIN:
+    """Admin ou gestor (a OS ja vem filtrada pela empresa ou pelos setores
+    dele) ou o tecnico atribuido."""
+    if escopo.pode_gerir(usuario):
         return True
     return (
         usuario.perfil == Usuario.Perfil.TECNICO

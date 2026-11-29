@@ -31,16 +31,20 @@ from .triagem_ia import (
 )
 
 
-MSG_APROVAR_ADMIN = "Apenas administradores podem aprovar ordens de servico."
-MSG_REJEITAR_ADMIN = "Apenas administradores podem rejeitar ordens de servico."
-MSG_REABRIR_ADMIN = "Apenas administradores podem reabrir ordens de servico."
+MSG_APROVAR_ADMIN = "Apenas o administrador ou o gestor do setor podem aprovar ordens de servico."
+MSG_REJEITAR_ADMIN = "Apenas o administrador ou o gestor do setor podem rejeitar ordens de servico."
+MSG_REABRIR_ADMIN = "Apenas o administrador ou o gestor do setor podem reabrir ordens de servico."
 MSG_INICIAR_TECNICO = "Apenas o tecnico atribuido pode iniciar esta OS."
 MSG_CONCLUIR_TECNICO = "Apenas o tecnico atribuido pode concluir esta OS."
-MSG_DESATIVAR_ADMIN = "Apenas administradores podem desativar ordens de servico."
-MSG_GERAR_DIAGNOSTICO = (
-    "Apenas o administrador ou o técnico atribuído podem gerar o pré-diagnóstico."
+MSG_DESATIVAR_ADMIN = (
+    "Apenas o administrador ou o gestor do setor podem desativar ordens de servico."
 )
-MSG_DESCARTAR_DIAGNOSTICO = "Apenas administradores podem descartar o pré-diagnóstico."
+MSG_GERAR_DIAGNOSTICO = (
+    "Apenas o administrador, o gestor do setor ou o técnico atribuído podem gerar o pré-diagnóstico."
+)
+MSG_DESCARTAR_DIAGNOSTICO = (
+    "Apenas o administrador ou o gestor do setor podem descartar o pré-diagnóstico."
+)
 
 
 def resposta_de_falha_da_ia(erro):
@@ -88,7 +92,7 @@ class OrdemServicoViewSet(viewsets.ModelViewSet):
 
     @action(detail=True, methods=["patch"], url_path="aprovar")
     def aprovar(self, request, pk=None):
-        if not OrdemServicoService.usuario_e_admin(request.user):
+        if not OrdemServicoService.usuario_gere_os(request.user):
             return self._forbidden(MSG_APROVAR_ADMIN)
         try:
             ordem = OrdemServicoService.aprovar(
@@ -100,7 +104,7 @@ class OrdemServicoViewSet(viewsets.ModelViewSet):
 
     @action(detail=True, methods=["patch"], url_path="rejeitar")
     def rejeitar(self, request, pk=None):
-        if not OrdemServicoService.usuario_e_admin(request.user):
+        if not OrdemServicoService.usuario_gere_os(request.user):
             return self._forbidden(MSG_REJEITAR_ADMIN)
         try:
             ordem = OrdemServicoService.rejeitar(self.get_object())
@@ -110,7 +114,7 @@ class OrdemServicoViewSet(viewsets.ModelViewSet):
 
     @action(detail=True, methods=["patch"], url_path="reabrir")
     def reabrir(self, request, pk=None):
-        if not OrdemServicoService.usuario_e_admin(request.user):
+        if not OrdemServicoService.usuario_gere_os(request.user):
             return self._forbidden(MSG_REABRIR_ADMIN)
         try:
             ordem = OrdemServicoService.reabrir(self.get_object())
@@ -182,7 +186,7 @@ class OrdemServicoViewSet(viewsets.ModelViewSet):
 
     @action(detail=True, methods=["patch"], url_path="diagnostico/descartar")
     def descartar_diagnostico(self, request, pk=None):
-        if not OrdemServicoService.usuario_e_admin(request.user):
+        if not OrdemServicoService.usuario_gere_os(request.user):
             return self._forbidden(MSG_DESCARTAR_DIAGNOSTICO)
         ordem = self.get_object()
         try:
@@ -193,7 +197,7 @@ class OrdemServicoViewSet(viewsets.ModelViewSet):
 
     @action(detail=False, methods=["patch"], url_path="desativar-abertas")
     def desativar_abertas(self, request):
-        if not OrdemServicoService.usuario_e_admin(request.user):
+        if not OrdemServicoService.usuario_gere_os(request.user):
             return self._forbidden(MSG_DESATIVAR_ADMIN)
         afetadas = OrdemServicoService.desativar_abertas(self.get_queryset())
         return Response(

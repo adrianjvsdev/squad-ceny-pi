@@ -9,7 +9,7 @@ from rest_framework.response import Response
 
 from equipamentos.models import Equipamento
 from ordens_servico.models import OrdemServico
-from usuarios.permissions import IsAdmin
+from usuarios.permissions import IsAdminOuGestor
 
 from . import services
 from .indicadores import calcular_indicadores, montar_agenda
@@ -35,11 +35,12 @@ class PlanoManutencaoViewSet(viewsets.ModelViewSet):
     ACOES_DE_LEITURA = ("list", "retrieve", "execucoes", "agenda", "indicadores")
 
     def get_permissions(self):
-        # Qualquer usuário lê os planos que enxerga; só o admin agenda,
-        # edita, exclui, pausa, retoma, executa ou pula.
+        # Qualquer usuário lê os planos que enxerga; o admin e o gestor (só
+        # nos setores dele: get_queryset + validações do serializer) agendam,
+        # editam, excluem, pausam, retomam, executam ou pulam.
         if self.action in self.ACOES_DE_LEITURA:
             return [permissions.IsAuthenticated()]
-        return [IsAdmin()]
+        return [IsAdminOuGestor()]
 
     def get_queryset(self):
         queryset = (
@@ -110,7 +111,7 @@ class PlanoManutencaoViewSet(viewsets.ModelViewSet):
         plano = self.get_queryset().get(pk=plano.pk)
         return self.get_serializer(plano).data
 
-    # ─── Acoes sobre um plano (so admin) ──────────────────────────────────
+    # ─── Acoes sobre um plano (admin ou gestor) ──────────────────────────────────
 
     @action(detail=True, methods=["patch"], url_path="pausar")
     def pausar(self, request, pk=None):

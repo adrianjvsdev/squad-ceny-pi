@@ -327,6 +327,7 @@ class UsuarioViewSetTests(BaseTestCase):
             {
                 "id_usuario", "nome", "email", "perfil", "is_active",
                 "notifications_enabled", "data_cadastro", "last_login", "id_empresa",
+                "editavel",
             },
         )
 
@@ -475,7 +476,7 @@ class SeedMockDataTests(BaseTestCase):
         for _ in range(2):
             call_command("seed_mock_data", "--with-os", stdout=io.StringIO())
 
-        self.assertEqual(Usuario.objects.count(), 3)
+        self.assertEqual(Usuario.objects.count(), 4)
         self.assertEqual(Equipamento.objects.count(), 3)
         self.assertEqual(OrdemServico.objects.count(), 2)
         self.assertEqual(Notificacao.objects.count(), 1)

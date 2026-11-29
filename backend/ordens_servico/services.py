@@ -11,6 +11,7 @@ from django.utils.dateparse import parse_date
 
 from equipamentos.models import Equipamento
 from notificacoes.services import NotificacaoService
+from usuarios import escopo
 from usuarios.models import Usuario
 
 from .diagnostico_ia import registrar_causa_confirmada, validar_causa_confirmada
@@ -22,9 +23,10 @@ class OrdemServicoService:
     """Centraliza as regras de negocio de ordens de servico."""
 
     @staticmethod
-    def usuario_e_admin(usuario):
-        """Informa se o usuario autenticado e administrador."""
-        return usuario.is_authenticated and usuario.perfil == Usuario.Perfil.ADMIN
+    def usuario_gere_os(usuario):
+        """Admin ou gestor: quem aprova, rejeita, reabre e desativa OS. O
+        escopo (empresa do admin, setores do gestor) vem do get_queryset."""
+        return escopo.pode_gerir(usuario)
 
     @staticmethod
     def tecnico_atribuido(usuario, ordem):

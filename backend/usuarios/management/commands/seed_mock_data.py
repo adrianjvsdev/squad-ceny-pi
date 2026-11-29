@@ -149,12 +149,21 @@ class Command(BaseCommand):
             senha="123456",
             empresa=empresa,
         )
+        # Gere so a Producao: nao ve nem altera nada de Utilidades.
+        gestor = self._garantir_usuario(
+            email="gestor@uspe.com",
+            nome="Gestor Producao",
+            perfil=Usuario.Perfil.GESTOR,
+            senha="123456",
+            empresa=empresa,
+        )
 
         setor_util = self._garantir_setor(empresa, "Utilidades")
         setor_prod = self._garantir_setor(empresa, "Producao")
 
         self._garantir_vinculo(admin, setor_util, UsuarioSetor.PerfilSetor.GESTOR)
         self._garantir_vinculo(operador, setor_prod, UsuarioSetor.PerfilSetor.OPERADOR)
+        self._garantir_vinculo(gestor, setor_prod, UsuarioSetor.PerfilSetor.GESTOR)
         vinculo_tecnico = self._garantir_vinculo(
             tecnico, setor_prod, UsuarioSetor.PerfilSetor.TECNICO
         )

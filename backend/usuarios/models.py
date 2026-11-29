@@ -31,6 +31,8 @@ class Usuario(AbstractBaseUser, PermissionsMixin):
 
     class Perfil(models.TextChoices):
         ADMIN    = "admin",    "Administrador"
+        # Poderes do admin, mas só nos setores em que tem vínculo (ver usuarios/escopo.py).
+        GESTOR   = "gestor",   "Gestor"
         TECNICO  = "tecnico",  "Técnico"
         OPERADOR = "operador", "Operador"
 
