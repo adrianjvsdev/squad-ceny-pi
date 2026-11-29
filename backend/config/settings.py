@@ -30,6 +30,7 @@ INSTALLED_APPS = [
     "ordens_servico",
     "manutencao",
     "notificacoes.apps.NotificacoesConfig",
+    "risco",
 ]
 
 AUTH_USER_MODEL = "usuarios.Usuario"
@@ -127,8 +128,8 @@ REST_FRAMEWORK = {
 
 # ─── Triagem por IA (Gemini) ──────────────────────────────────────────────────
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
-GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.8-flash")
-GEMINI_TIMEOUT_SECONDS = float(os.getenv("GEMINI_TIMEOUT_SECONDS", "10"))
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
+GEMINI_TIMEOUT_SECONDS = float(os.getenv("GEMINI_TIMEOUT_SECONDS", "30"))
 GEMINI_MAX_RETRIES = int(os.getenv("GEMINI_MAX_RETRIES", "2"))
 
 # ─── Manutenções preventivas ──────────────────────────────────────────────────
@@ -136,6 +137,10 @@ GEMINI_MAX_RETRIES = int(os.getenv("GEMINI_MAX_RETRIES", "2"))
 PREVENTIVA_TOLERANCIA_DIAS = int(os.getenv("PREVENTIVA_TOLERANCIA_DIAS", "3"))
 # Com quantos dias de antecedencia os admins sao avisados de que um plano vence.
 PREVENTIVA_AVISO_DIAS = int(os.getenv("PREVENTIVA_AVISO_DIAS", "3"))
+
+# ─── Modelo de risco de falha (scikit-learn) ──────────────────────────────────
+# Um arquivo .joblib (+ relatório .json) por empresa; fora do Git.
+RISCO_MODELOS_DIR = os.getenv("RISCO_MODELOS_DIR", str(BASE_DIR / "modelos_risco"))
 
 # ─── Configuração do JWT ──────────────────────────────────────────────────────
 SIMPLE_JWT = {

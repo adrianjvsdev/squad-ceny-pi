@@ -17,6 +17,9 @@ from .token import CenyTokenObtainPairSerializer
 
 
 class RegistroView(APIView):
+    # Rota pública: não valida o header Authorization. Sem isso, um token
+    # velho salvo no navegador faz o DRF devolver 401 antes do AllowAny.
+    authentication_classes = []
     permission_classes = [permissions.AllowAny]
 
     def post(self, request):

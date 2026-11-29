@@ -8,11 +8,17 @@ const api = axios.create({
   headers: { "Content-Type": "application/json" },
 });
 
-// ─── Request interceptor: anexa o access token em toda requisição ───
+// Rotas públicas: não recebem token nem disparam refresh em caso de 401
+// (um token velho no localStorage quebrava o registro; uma senha errada no
+// login não deve tentar renovar token).
+const ROTAS_PUBLICAS = ["/api/token/", "/api/registro/"];
+const ehRotaPublica = (url = "") => ROTAS_PUBLICAS.some((rota) => url.endsWith(rota));
+
+// ─── Request interceptor: anexa o access token nas rotas protegidas ───
 api.interceptors.request.use(
   (config) => {
     const token = getToken();
-    if (token) {
+    if (token && !ehRotaPublica(config.url)) {
       config.headers.Authorization = `Bearer ${token}`;
     }
     return config;
@@ -38,7 +44,11 @@ api.interceptors.response.use(
     const originalRequest = error.config;
 
     // Se for 401 e ainda não tentamos renovar para esta requisição
-    if (error.response?.status === 401 && !originalRequest._retry) {
+    if (
+      error.response?.status === 401 &&
+      !originalRequest._retry &&
+      !ehRotaPublica(originalRequest.url)
+    ) {
       const refresh = getRefreshToken();
 
       // Se não há refresh token, desloga imediatamente

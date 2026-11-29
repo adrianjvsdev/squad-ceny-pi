@@ -27,6 +27,7 @@ coverage.xml
 db.sqlite3
 db.sqlite3-journal
 backend/dados.json
+backend/modelos_risco/
 /media
 /staticfiles
 
