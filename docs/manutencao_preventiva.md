@@ -161,7 +161,7 @@ apaga e recria os planos (e as OS desses planos) dos equipamentos `DEMO-EQ-*`.
 - Cada plano vale para um único equipamento (um equipamento pode ter vários planos); não há conjuntos de equipamentos.
 - OS geradas por IoT continuam sem notificar os admins (evita excesso de avisos a cada 5 minutos).
 - A agenda da aba busca até 90 dias para trás; o indicador de atrasadas conta todas.
-- Sem campo de horas reais trabalhadas nem custo preenchido na conclusão: a carga usa a duração estimada.
+- Sem campo de horas reais trabalhadas nem de custo na conclusão: a carga usa a duração estimada.
 
 ## Melhorias futuras
 

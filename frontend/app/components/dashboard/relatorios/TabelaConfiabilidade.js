@@ -2,13 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { C } from "@/lib/constants";
-import {
-  baixarCSV,
-  formatarHoras,
-  formatarMoeda,
-  formatarPercentual,
-  numeroCSV,
-} from "@/lib/confiabilidade";
+import { baixarCSV, formatarHoras, formatarPercentual, numeroCSV } from "@/lib/confiabilidade";
 import { Badge, Btn, Ico, Input } from "@/app/components/ui";
 import { BarraPercentual } from "./Graficos";
 import { Painel, Vazio } from "./Painel";
@@ -39,7 +33,6 @@ const COLUNAS = [
   { chave: "mttf", label: "MTTF", valor: (l) => l.mttf ?? Infinity, numero: true },
   { chave: "mttr", label: "MTTR", valor: (l) => l.mttr ?? -1, numero: true },
   { chave: "disponibilidade", label: "Disponibilidade", valor: (l) => l.disponibilidade ?? 2, numero: true },
-  { chave: "custo", label: "Custo", valor: (l) => l.custo, numero: true },
   { chave: "situacao", label: "Situação", valor: (l) => situacaoEquipamento(l).ordem },
 ];
 
@@ -85,7 +78,6 @@ export function TabelaConfiabilidade({ linhas, carregando, periodoLabel }) {
         "Disponibilidade (%)",
         "Horas paradas",
         "OS no período",
-        "Custo (R$)",
         "Situação",
       ],
       visiveis.map((l) => [
@@ -101,7 +93,6 @@ export function TabelaConfiabilidade({ linhas, carregando, periodoLabel }) {
         numeroCSV(l.disponibilidade === null ? null : l.disponibilidade * 100, 2),
         numeroCSV(l.horasParado, 1),
         l.ordens,
-        numeroCSV(l.custo, 2),
         situacaoEquipamento(l).label,
       ]),
     );
@@ -206,9 +197,6 @@ export function TabelaConfiabilidade({ linhas, carregando, periodoLabel }) {
                           {formatarPercentual(l.disponibilidade)}
                         </span>
                       </div>
-                    </td>
-                    <td style={{ ...td, textAlign: "right", fontVariantNumeric: "tabular-nums" }}>
-                      {l.custo ? formatarMoeda(l.custo) : <span style={{ color: C.gray400 }}>—</span>}
                     </td>
                     <td style={td}>
                       <Badge color={situacao.cor}>{situacao.label}</Badge>

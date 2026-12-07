@@ -1,6 +1,6 @@
 # Squad Ceny PI
 
-Sistema fullstack de gestão de manutenção (Django + Next.js), com ordens de serviço, manutenções preventivas, simulação de IoT e triagem/pré-diagnóstico por IA (Gemini).
+Sistema fullstack de gestão de manutenção (Django + Next.js), com ordens de serviço, manutenções preventivas, simulação de IoT, triagem/pré-diagnóstico por IA (Gemini) e previsão de risco de falha por machine learning (scikit-learn).
 
 ![Tela do sistema](https://github.com/user-attachments/assets/546b8ee0-d86f-480d-a7f8-320e879da4ce)
 
@@ -36,6 +36,7 @@ Sistema fullstack de gestão de manutenção (Django + Next.js), com ordens de s
 - Django CORS Headers
 - Celery + django-celery-beat (Redis como broker)
 - Google Gemini (`google-genai`) para triagem e pré-diagnóstico
+- scikit-learn para a previsão de risco de falha (machine learning)
 - **PostgreSQL** (banco do projeto) · SQLite opcional para testes locais
 
 **Frontend**
@@ -125,13 +126,14 @@ DB_PORT=5432
 | Variável | Padrão | Para que serve |
 |---|---|---|
 | `GEMINI_MODEL` | `gemini-2.5-flash` | Modelo usado na triagem e no pré-diagnóstico |
-| `GEMINI_TIMEOUT_SECONDS` | `300` | Tempo limite de cada chamada ao Gemini |
+| `GEMINI_TIMEOUT_SECONDS` | `30` | Tempo limite de cada chamada ao Gemini |
 | `GEMINI_MAX_RETRIES` | `2` | Novas tentativas em caso de falha |
 | `TRIAGEM_IA_THROTTLE_RATE` | `5/min` | Limite de requisições da triagem por IA |
 | `DIAGNOSTICO_IA_THROTTLE_RATE` | `5/min` | Limite de requisições do pré-diagnóstico |
 | `DIAGNOSTICO_SETOR_IA_THROTTLE_RATE` | `5/min` | Limite de requisições do diagnóstico do setor (Mapa de Risco) |
 | `PREVENTIVA_TOLERANCIA_DIAS` | `3` | Dias após a data prevista em que a preventiva ainda conta "no prazo" |
 | `PREVENTIVA_AVISO_DIAS` | `3` | Com quantos dias de antecedência os admins são avisados do vencimento |
+| `RISCO_MODELOS_DIR` | `backend/modelos_risco/` | Pasta onde ficam os modelos de risco treinados (não vai para o git) |
 
 </details>
 
@@ -262,6 +264,8 @@ O Django cria e apaga um banco de teste temporário no mesmo motor configurado n
 | `python manage.py seed_mock_data --with-os --with-planos` | Cria dados de demonstração: empresa, usuários, equipamentos, OS, 7 planos preventivos com 3 meses de histórico e pré-diagnósticos com causa confirmada. Recria os planos dos equipamentos `DEMO-EQ-*` |
 | `python manage.py gerar_preventivas` | Gera as OS preventivas vencidas e os avisos de vencimento, como a task do Celery faria (útil sem worker/beat) |
 | `python manage.py verificar_dados_cruzados` | Auditoria somente leitura de dados inconsistentes entre empresas |
+| `python manage.py gerar_historico_sintetico` | Cria a empresa "Indústria Exemplo [SINTÉTICO]" com 2 anos de histórico simulado (30 equipamentos, ~720 OS) para treinar o modelo de risco. Login `admin@sintetico.example` / `123456`. Opções: `--dias`, `--seed`, `--limpar` (apaga só essa empresa). Só roda com `DEBUG=True` |
+| `python manage.py treinar_modelo_risco` | Treina o modelo de risco da empresa sintética e imprime a avaliação. `--empresa <id>` treina outra empresa ou mostra quanto falta no modo coleta |
 
 ---
 
@@ -361,6 +365,22 @@ Detalhes: [docs/triagem_ia.md](docs/triagem_ia.md) e [docs/diagnostico_ia.md](do
 
 Regras, cálculos e configuração: [docs/manutencao_preventiva.md](docs/manutencao_preventiva.md).
 
+### Previsão de risco de falha (machine learning)
+
+| Método | Endpoint | Descrição |
+|---|---|---|
+| GET | `/api/risco/previsoes/` | Com modelo treinado (`estado: "ativo"`): cartão do modelo e ranking de risco dos equipamentos visíveis ao usuário, com nível e fator principal. Sem modelo (`estado: "coleta"`): progresso de falhas e dias de histórico |
+
+Como funciona:
+
+- **Um modelo por empresa**, que prevê a chance de cada equipamento ter uma falha (OS corretiva não cancelada) nos próximos **30 dias**.
+- **Features** calculadas só com o passado de cada data (sem vazamento): atraso e preventivas não feitas, falhas em 30/90/180 dias, anomalias IoT, idade e tipo do equipamento.
+- **Três candidatos**: uma referência simples (só falhas em 180 dias), regressão logística e Random Forest. Eles são avaliados em 4 janelas de tempo sucessivas (walk-forward, com embargo de 30 dias), e fica o de **menor Brier**.
+- **Níveis em vez de porcentagens**: o ranking é confiável, mas o número exato não (o modelo exagera nas pontas). "Alto" é pelo menos 1,5× a taxa média de falha da empresa, e "baixo", menos da metade dela.
+- **Fator principal**: o grupo de features que mais aumenta o risco do equipamento em relação à média da frota.
+- **Modo coleta**: abaixo de 30 falhas ou 180 dias de histórico, a empresa ainda não treina.
+- **Retreino manual**, com `treinar_modelo_risco`. O código fica em `backend/risco/`.
+
 ### IoT, notificações e auditoria
 
 | Método | Endpoint | Descrição |
@@ -404,6 +424,8 @@ squad-ceny-pi/
 │   ├── ordens_servico/    # OS, triagem e pré-diagnóstico por IA
 │   ├── manutencao/        # planos preventivos, IoT simulado, tasks do Celery
 │   ├── notificacoes/      # notificações e logs de auditoria
+│   ├── risco/             # previsão de risco de falha (ML): dataset, treino, API e dados sintéticos
+│   ├── modelos_risco/     ← modelos treinados; não vai para o git
 │   ├── manage.py
 │   ├── requirements.txt
 │   ├── .env               ← não vai para o git

@@ -22,7 +22,7 @@ URL = "/api/ordens-servico/"
 
 CAMPOS_OS = {
     "id_os", "titulo", "descricao", "prioridade", "status", "tipo_manutencao",
-    "custo", "data_abertura", "data_inicio", "data_fim", "proxima_manutencao",
+    "data_abertura", "data_inicio", "data_fim", "proxima_manutencao",
     "relatorio_intervencao", "timestamp_retorno_operacao", "solicitante",
     "solicitante_nome", "solicitante_perfil", "tecnico", "tecnico_usuario_id",
     "id_equipamento", "equipamento_tag", "equipamento_nome", "origem",

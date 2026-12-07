@@ -1,49 +1,19 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { C, TIPO_PROBLEMA_LABELS } from "@/lib/constants";
-import {
-  baixarCSV,
-  formatarHoras,
-  formatarPercentual,
-  MIN_FALHAS_TREINO,
-  numeroCSV,
-  TIPOS_MANUTENCAO,
-} from "@/lib/confiabilidade";
-import { Badge, Btn, Ico, Input, Tooltip } from "@/app/components/ui";
+import { useEffect, useMemo, useState } from "react";
+import { C } from "@/lib/constants";
+import { formatarPercentual } from "@/lib/confiabilidade";
+import { formatarData } from "@/lib/datas";
+import { parseApiError } from "@/lib/erros";
+import { getPrevisoesRisco, NIVEIS_RISCO } from "@/lib/risco";
+import { Badge, Ico } from "@/app/components/ui";
 import { BarraPercentual } from "./Graficos";
 import { Vazio } from "./Painel";
 
-// Análises que o módulo de ML vai entregar. Por enquanto só a vitrine.
-const MODELOS = [
-  {
-    icone: "activity",
-    titulo: "Probabilidade de falha",
-    descricao: "Chance de cada equipamento falhar nos próximos 30 dias, a partir do histórico de OS.",
-    saida: "% de risco",
-  },
-  {
-    icone: "clock",
-    titulo: "Vida útil restante (RUL)",
-    descricao: "Estimativa de quanto tempo o ativo opera até exigir intervenção.",
-    saida: "dias restantes",
-  },
-  {
-    icone: "wifi",
-    titulo: "Detecção de anomalias",
-    descricao: "Padrões fora do normal na telemetria IoT (temperatura, vibração, pressão).",
-    saida: "alertas",
-    soIoT: true,
-  },
-  {
-    icone: "layers",
-    titulo: "Causa raiz recorrente",
-    descricao: "Agrupa falhas parecidas para apontar a causa mais provável e a peça envolvida.",
-    saida: "ranking",
-  },
-];
+// Quantos equipamentos o ranking mostra antes de "Ver todos".
+const TOPO = 10;
 
-function Selo({ children, cor = C.purple, fundo = C.purpleLight }) {
+function Selo({ children, cor, fundo }) {
   return (
     <span
       style={{
@@ -56,142 +26,143 @@ function Selo({ children, cor = C.purple, fundo = C.purpleLight }) {
         color: cor,
         fontSize: "0.7rem",
         fontWeight: 650,
+        whiteSpace: "nowrap",
       }}
     >
+      <span style={{ width: 6, height: 6, borderRadius: "50%", background: cor }} />
       {children}
     </span>
   );
 }
 
-function SeletorEquipamentos({ historico, selecionados, onAlternar, onTodos, onLimpar }) {
-  const [busca, setBusca] = useState("");
-  const termo = busca.trim().toLowerCase();
-  const filtrados = historico.filter(
-    (h) =>
-      !termo ||
-      [h.equipamento.nome, h.equipamento.tag, h.equipamento.setor_nome]
-        .filter(Boolean)
-        .some((t) => t.toLowerCase().includes(termo)),
-  );
+function numero(valor, casas = 2) {
+  return valor.toLocaleString("pt-BR", { minimumFractionDigits: casas, maximumFractionDigits: casas });
+}
 
+function Metrica({ label, valor, referencia, dica }) {
+  return (
+    <div style={{ background: C.gray50, border: `1px solid ${C.gray100}`, borderRadius: 8, padding: "0.6rem 0.7rem" }}>
+      <div style={{ fontSize: "0.68rem", color: C.gray500 }} title={dica}>
+        {label}
+      </div>
+      <div style={{ fontSize: "1.1rem", fontWeight: 700, color: C.gray900, marginTop: 2, fontVariantNumeric: "tabular-nums" }}>
+        {valor}
+      </div>
+      {referencia && <div style={{ fontSize: "0.68rem", color: C.gray500, marginTop: 2 }}>{referencia}</div>}
+    </div>
+  );
+}
+
+function CartaoModelo({ modelo }) {
+  const pesos = modelo.importancias.filter((i) => i.queda_roc_auc > 0);
+  const maior = Math.max(...pesos.map((i) => i.queda_roc_auc), 0);
   return (
     <div
       style={{
         border: `1px solid ${C.gray200}`,
         borderRadius: 10,
+        padding: "1rem",
         display: "flex",
         flexDirection: "column",
-        minWidth: 0,
+        gap: 14,
         background: C.white,
       }}
     >
-      <div style={{ padding: "0.85rem", borderBottom: `1px solid ${C.gray100}`, display: "flex", flexDirection: "column", gap: 10 }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
-          <span style={{ fontSize: "0.8rem", fontWeight: 650, color: C.gray900 }}>
-            Equipamentos com OS
-          </span>
-          <span style={{ fontSize: "0.72rem", color: C.gray500, fontVariantNumeric: "tabular-nums" }}>
-            {selecionados.size} de {historico.length}
-          </span>
-        </div>
-        <Input
-          placeholder="Buscar por nome, TAG ou setor"
-          value={busca}
-          onChange={(e) => setBusca(e.target.value)}
-          aria-label="Buscar equipamento para análise"
-          style={{ minHeight: 32, fontSize: "0.78rem", padding: "0.35rem 0.7rem" }}
-        />
-        <div style={{ display: "flex", gap: 12 }}>
-          <button className="ceny-link" onClick={() => onTodos(filtrados)} style={{ fontSize: "0.74rem" }}>
-            Selecionar {termo ? "filtrados" : "todos"}
-          </button>
-          <button className="ceny-link" onClick={onLimpar} style={{ fontSize: "0.74rem" }} disabled={!selecionados.size}>
-            Limpar
-          </button>
+      <div>
+        <div style={{ fontSize: "0.7rem", color: C.gray500, fontWeight: 600, letterSpacing: "0.05em" }}>MODELO EM USO</div>
+        <div style={{ fontSize: "0.95rem", fontWeight: 700, color: C.gray900, marginTop: 4 }}>{modelo.algoritmo_nome}</div>
+        <div style={{ fontSize: "0.72rem", color: C.gray500, marginTop: 2 }}>
+          Treinado em {formatarData(modelo.treinado_em)}
         </div>
       </div>
-      <div style={{ maxHeight: 380, overflowY: "auto", padding: 6 }}>
-        {!filtrados.length ? (
-          <Vazio>Nenhum equipamento encontrado.</Vazio>
-        ) : (
-          filtrados.map((h) => {
-            const id = h.equipamento.id_equipamento;
-            const marcado = selecionados.has(id);
-            return (
-              <label
-                key={id}
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  gap: 10,
-                  padding: "0.55rem 0.6rem",
-                  borderRadius: 8,
-                  cursor: "pointer",
-                  background: marcado ? C.blueLight : "transparent",
-                  transition: "background 0.12s ease",
-                }}
-              >
-                <input type="checkbox" checked={marcado} onChange={() => onAlternar(id)} />
-                <div style={{ minWidth: 0, flex: 1 }}>
-                  <div
-                    style={{
-                      fontSize: "0.8rem",
-                      fontWeight: 600,
-                      color: C.gray900,
-                      overflow: "hidden",
-                      textOverflow: "ellipsis",
-                      whiteSpace: "nowrap",
-                    }}
-                  >
-                    {h.equipamento.nome}
-                  </div>
-                  <div style={{ fontSize: "0.7rem", color: C.gray500 }}>
-                    {h.equipamento.tag} · {h.totalOrdens} OS · {h.falhas} falha{h.falhas === 1 ? "" : "s"}
-                  </div>
-                </div>
-                {h.abertas > 0 && (
-                  <Tooltip text={`${h.abertas} OS em aberto`}>
-                    <span style={{ width: 8, height: 8, borderRadius: "50%", background: C.amber, display: "block" }} />
-                  </Tooltip>
-                )}
-              </label>
-            );
-          })
-        )}
-      </div>
-    </div>
-  );
-}
 
-function ResumoBase({ itens }) {
-  const totalOS = itens.reduce((s, h) => s + h.totalOrdens, 0);
-  const totalFalhas = itens.reduce((s, h) => s + h.falhas, 0);
-  const prontos = itens.filter((h) => h.pronto).length;
-  const completude = itens.length ? itens.reduce((s, h) => s + h.completude, 0) / itens.length : 0;
-  const blocos = [
-    { label: "Ordens de serviço", valor: totalOS.toLocaleString("pt-BR") },
-    { label: "Falhas registradas", valor: totalFalhas.toLocaleString("pt-BR") },
-    { label: "Prontos para treino", valor: `${prontos}/${itens.length}` },
-    { label: "Completude dos dados", valor: formatarPercentual(completude, 0) },
-  ];
-  return (
-    <div className="ceny-grid-4" style={{ gap: 10 }}>
-      {blocos.map((b) => (
-        <div
-          key={b.label}
-          style={{ background: C.gray50, border: `1px solid ${C.gray100}`, borderRadius: 10, padding: "0.75rem 0.85rem" }}
-        >
-          <div style={{ fontSize: "0.7rem", color: C.gray500 }}>{b.label}</div>
-          <div style={{ fontSize: "1.2rem", fontWeight: 700, color: C.gray900, marginTop: 4, fontVariantNumeric: "tabular-nums" }}>
-            {b.valor}
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
+        <Metrica
+          label="ROC-AUC"
+          valor={numero(modelo.metricas.roc_auc)}
+          referencia={`referência: ${numero(modelo.referencia.roc_auc)}`}
+          dica="Capacidade de ordenar quem falha acima de quem não falha. 0,5 = sorteio, 1 = perfeito."
+        />
+        <Metrica
+          label="Acerto no top 5"
+          valor={formatarPercentual(modelo.metricas.acerto_top_k, 0)}
+          referencia={`taxa média: ${formatarPercentual(modelo.taxa_base, 0)}`}
+          dica="Dos 5 equipamentos de maior risco em cada semana, quantos falharam de fato."
+        />
+      </div>
+
+      {modelo.supera_referencia ? (
+        <Badge color="green">Supera a referência simples</Badge>
+      ) : (
+        <Badge color="amber">Não supera a referência simples</Badge>
+      )}
+
+      {pesos.length > 0 && (
+        <div>
+          <div style={{ fontSize: "0.78rem", fontWeight: 650, color: C.gray900, marginBottom: 8 }}>O que mais pesa</div>
+          <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+            {pesos.map((item) => (
+              <div key={item.grupo}>
+                <div style={{ fontSize: "0.72rem", color: C.gray600, marginBottom: 3 }}>{item.nome}</div>
+                <BarraPercentual valor={item.queda_roc_auc / maior} cor={C.purple} />
+              </div>
+            ))}
           </div>
         </div>
-      ))}
+      )}
+
+      <p style={{ margin: 0, fontSize: "0.7rem", color: C.gray500, lineHeight: 1.5 }}>
+        Avaliado em janelas de tempo sucessivas, sempre prevendo um período que o modelo não viu. Mostramos níveis em vez de
+        porcentagens porque a ordem do ranking é confiável, mas o número exato não é.
+      </p>
     </div>
   );
 }
 
-function TabelaBase({ itens }) {
+function FiltroNivel({ ativo, onChange, contagem }) {
+  const opcoes = [{ valor: "", label: "Todos" }, ...Object.entries(NIVEIS_RISCO).map(([valor, n]) => ({ valor, label: n.label }))];
+  return (
+    <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }} role="group" aria-label="Filtrar por nível de risco">
+      {opcoes.map((o) => {
+        const selecionado = ativo === o.valor;
+        return (
+          <button
+            key={o.valor || "todos"}
+            onClick={() => onChange(o.valor)}
+            aria-pressed={selecionado}
+            style={{
+              all: "unset",
+              cursor: "pointer",
+              padding: "4px 10px",
+              borderRadius: 999,
+              fontSize: "0.72rem",
+              fontWeight: 600,
+              border: `1px solid ${selecionado ? C.gray900 : C.gray200}`,
+              background: selecionado ? C.gray900 : C.white,
+              color: selecionado ? C.white : C.gray600,
+            }}
+          >
+            {o.label} · {contagem[o.valor] ?? 0}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+function RankingRisco({ previsoes, horizonte }) {
+  const [nivel, setNivel] = useState("");
+  const [todos, setTodos] = useState(false);
+
+  const contagem = useMemo(() => {
+    const c = { "": previsoes.length };
+    for (const p of previsoes) c[p.nivel] = (c[p.nivel] ?? 0) + 1;
+    return c;
+  }, [previsoes]);
+
+  const filtradas = nivel ? previsoes.filter((p) => p.nivel === nivel) : previsoes;
+  const visiveis = todos ? filtradas : filtradas.slice(0, TOPO);
+
   const th = {
     padding: "0.55rem 0.75rem",
     textAlign: "left",
@@ -202,191 +173,165 @@ function TabelaBase({ itens }) {
     borderBottom: `1px solid ${C.gray200}`,
     whiteSpace: "nowrap",
   };
-  const td = { padding: "0.6rem 0.75rem", color: C.gray700, whiteSpace: "nowrap", fontSize: "0.78rem" };
+  const td = { padding: "0.65rem 0.75rem", color: C.gray700, fontSize: "0.78rem", verticalAlign: "top" };
+
   return (
-    <div style={{ border: `1px solid ${C.gray200}`, borderRadius: 10, overflowX: "auto" }}>
-      <table style={{ width: "100%", borderCollapse: "collapse" }}>
-        <thead>
-          <tr style={{ background: C.gray50 }}>
-            {["Equipamento", "OS", "Falhas", "Intervalo médio", "MTTR", "Última falha", "Problema frequente", "Completude", "Dados"].map(
-              (h) => (
-                <th key={h} style={th}>
-                  {h.toUpperCase()}
-                </th>
-              ),
-            )}
-          </tr>
-        </thead>
-        <tbody>
-          {itens.map((h, i) => (
-            <tr key={h.equipamento.id_equipamento} style={{ borderBottom: i < itens.length - 1 ? `1px solid ${C.gray100}` : "none" }}>
-              <td style={{ ...td, fontWeight: 600, color: C.gray900 }}>
-                {h.equipamento.nome}
-                <div style={{ fontWeight: 400, fontSize: "0.68rem", color: C.gray500 }}>{h.equipamento.tag}</div>
-              </td>
-              <td style={{ ...td, fontVariantNumeric: "tabular-nums" }}>{h.totalOrdens}</td>
-              <td style={{ ...td, fontVariantNumeric: "tabular-nums" }}>{h.falhas}</td>
-              <td style={td}>{formatarHoras(h.intervaloMedioHoras)}</td>
-              <td style={td}>{formatarHoras(h.mttrHoras)}</td>
-              <td style={td}>
-                {h.diasDesdeUltimaFalha === null
-                  ? "—"
-                  : h.diasDesdeUltimaFalha === 0
-                    ? "hoje"
-                    : `há ${h.diasDesdeUltimaFalha} dia${h.diasDesdeUltimaFalha === 1 ? "" : "s"}`}
-              </td>
-              <td style={td}>{h.tipoPredominante ? TIPO_PROBLEMA_LABELS[h.tipoPredominante] ?? h.tipoPredominante : "—"}</td>
-              <td style={td}>
-                <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                  <BarraPercentual valor={h.completude} cor={h.completude >= 0.8 ? C.green : h.completude >= 0.5 ? C.amber : C.red} />
-                  <span style={{ fontVariantNumeric: "tabular-nums", minWidth: 32 }}>{formatarPercentual(h.completude, 0)}</span>
-                </div>
-              </td>
-              <td style={td}>
-                {h.pronto ? (
-                  <Badge color="green">Suficiente</Badge>
-                ) : (
-                  <Tooltip text={`Faltam ${MIN_FALHAS_TREINO - h.falhas} falha(s) registradas para o treino`}>
-                    <Badge color="amber">Poucos dados</Badge>
-                  </Tooltip>
-                )}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+    <div style={{ display: "flex", flexDirection: "column", gap: 12, minWidth: 0 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+        <span style={{ fontSize: "0.85rem", fontWeight: 650, color: C.gray900 }}>
+          Maior risco nos próximos {horizonte} dias
+        </span>
+        <FiltroNivel ativo={nivel} onChange={setNivel} contagem={contagem} />
+      </div>
+
+      {!filtradas.length ? (
+        <Vazio>{previsoes.length ? "Nenhum equipamento neste nível." : "Nenhum equipamento ativo para prever."}</Vazio>
+      ) : (
+        <div style={{ border: `1px solid ${C.gray200}`, borderRadius: 10, overflowX: "auto" }}>
+          <table style={{ width: "100%", borderCollapse: "collapse" }}>
+            <thead>
+              <tr style={{ background: C.gray50 }}>
+                <th style={{ ...th, width: 36, textAlign: "right" }}>#</th>
+                <th style={th}>EQUIPAMENTO</th>
+                <th style={th}>RISCO</th>
+                <th style={th}>PRINCIPAL FATOR</th>
+              </tr>
+            </thead>
+            <tbody>
+              {visiveis.map((p, i) => {
+                const n = NIVEIS_RISCO[p.nivel];
+                return (
+                  <tr key={p.id_equipamento} style={{ borderBottom: i < visiveis.length - 1 ? `1px solid ${C.gray100}` : "none" }}>
+                    <td style={{ ...td, textAlign: "right", color: C.gray400, fontVariantNumeric: "tabular-nums" }}>
+                      {previsoes.indexOf(p) + 1}
+                    </td>
+                    <td style={{ ...td, minWidth: 170 }}>
+                      <div style={{ fontWeight: 600, color: C.gray900 }}>{p.nome}</div>
+                      <div style={{ fontSize: "0.68rem", color: C.gray500, marginTop: 2 }}>
+                        {p.tag}
+                        {p.setor_nome ? ` · ${p.setor_nome}` : ""}
+                      </div>
+                    </td>
+                    <td style={td}>
+                      <Badge color={n.cor}>{n.label}</Badge>
+                    </td>
+                    <td style={{ ...td, minWidth: 200 }}>
+                      {p.fator_principal ? (
+                        <>
+                          <div style={{ fontWeight: 600, color: C.gray900 }}>{p.fator_principal.nome}</div>
+                          <div style={{ fontSize: "0.7rem", color: C.gray500, marginTop: 2 }}>{p.fator_principal.detalhe}</div>
+                        </>
+                      ) : (
+                        <span style={{ color: C.gray400 }}>Nenhum fator se destaca</span>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {filtradas.length > TOPO && (
+        <button className="ceny-link" onClick={() => setTodos((v) => !v)} style={{ fontSize: "0.76rem", alignSelf: "flex-start" }}>
+          {todos ? `Mostrar só os ${TOPO} primeiros` : `Ver todos (${filtradas.length})`}
+        </button>
+      )}
+
+      <p style={{ margin: 0, fontSize: "0.7rem", color: C.gray500, lineHeight: 1.5 }}>
+        Alto: risco pelo menos 1,5× a taxa média de falha da empresa. Baixo: menos da metade dela. O principal fator é o
+        que mais aumenta o risco do equipamento em relação à média da frota.
+      </p>
     </div>
   );
 }
 
-function CartaoModelo({ modelo, aplicavel }) {
+function Progresso({ label, atual, minimo, unidade }) {
+  const completo = atual >= minimo;
+  return (
+    <div>
+      <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.78rem", marginBottom: 6 }}>
+        <span style={{ color: C.gray700, fontWeight: 600 }}>{label}</span>
+        <span style={{ color: completo ? C.greenDark : C.gray500, fontVariantNumeric: "tabular-nums" }}>
+          {Math.min(atual, minimo).toLocaleString("pt-BR")} de {minimo.toLocaleString("pt-BR")} {unidade}
+        </span>
+      </div>
+      <BarraPercentual valor={atual / minimo} cor={completo ? C.green : C.purple} />
+    </div>
+  );
+}
+
+function ModoColeta({ coleta }) {
   return (
     <div
       style={{
         border: `1px dashed ${C.gray300}`,
         borderRadius: 10,
-        padding: "0.95rem",
+        padding: "1.5rem",
         display: "flex",
         flexDirection: "column",
-        gap: 8,
-        background: C.gray50,
-        opacity: aplicavel ? 1 : 0.6,
+        gap: 16,
+        maxWidth: 560,
+        margin: "0 auto",
+        width: "100%",
+        boxSizing: "border-box",
       }}
     >
-      <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+      <div style={{ display: "flex", gap: 12, alignItems: "flex-start" }}>
         <span
           style={{
-            width: 30,
-            height: 30,
-            borderRadius: 8,
+            width: 38,
+            height: 38,
+            borderRadius: 10,
             background: C.purpleLight,
-            color: C.purple,
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
             flexShrink: 0,
           }}
         >
-          <Ico name={modelo.icone} size={15} color={C.purple} />
+          <Ico name="cpu" size={18} color={C.purple} />
         </span>
-        <span
-          style={{
-            fontSize: "0.82rem",
-            fontWeight: 650,
-            color: C.gray900,
-            minWidth: 0,
-            overflow: "hidden",
-            textOverflow: "ellipsis",
-            whiteSpace: "nowrap",
-          }}
-        >
-          {modelo.titulo}
-        </span>
+        <div>
+          <div style={{ fontSize: "0.9rem", fontWeight: 650, color: C.gray900 }}>
+            {coleta.suficiente ? "Histórico suficiente para treinar" : "Coletando dados para o modelo"}
+          </div>
+          <p style={{ margin: "4px 0 0", fontSize: "0.78rem", color: C.gray500, lineHeight: 1.5 }}>
+            {coleta.suficiente
+              ? "A empresa já tem histórico para o primeiro treino. Peça ao administrador do sistema para treinar o modelo."
+              : "O modelo aprende com as falhas registradas nas ordens de serviço. Cada OS corretiva concluída aproxima a empresa do primeiro treino."}
+          </p>
+        </div>
       </div>
-      <p style={{ margin: 0, fontSize: "0.74rem", color: C.gray600, lineHeight: 1.5 }}>{modelo.descricao}</p>
-      <div
-        style={{
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "center",
-          marginTop: "auto",
-          paddingTop: 8,
-          borderTop: `1px solid ${C.gray200}`,
-          gap: 8,
-        }}
-      >
-        <span
-          title={`Saída: ${modelo.saida}`}
-          style={{
-            fontSize: "0.68rem",
-            color: C.gray500,
-            minWidth: 0,
-            overflow: "hidden",
-            textOverflow: "ellipsis",
-            whiteSpace: "nowrap",
-          }}
-        >
-          Saída: {modelo.saida}
-        </span>
-        <Badge color="gray">{aplicavel ? "Em breve" : "Requer IoT"}</Badge>
-      </div>
+      <Progresso label="Falhas registradas" atual={coleta.falhas} minimo={coleta.min_falhas} unidade="falhas" />
+      <Progresso label="Tempo de histórico" atual={coleta.dias_historico} minimo={coleta.min_dias} unidade="dias" />
     </div>
   );
 }
 
-export function RelatoriosML({ historico, carregando }) {
-  const [selecionados, setSelecionados] = useState(() => new Set());
+export function RelatoriosML({ setor }) {
+  const [dados, setDados] = useState(null);
+  const [carregando, setCarregando] = useState(true);
+  const [erro, setErro] = useState(null);
 
-  const itens = useMemo(
-    () => historico.filter((h) => selecionados.has(h.equipamento.id_equipamento)),
-    [historico, selecionados],
-  );
-  const algumIoT = itens.some((h) => h.equipamento.tem_iot);
+  useEffect(() => {
+    let ativo = true;
+    getPrevisoesRisco()
+      .then((d) => ativo && setDados(d))
+      .catch((e) => ativo && setErro(parseApiError(e, "Não foi possível carregar a previsão de risco.")))
+      .finally(() => ativo && setCarregando(false));
+    return () => {
+      ativo = false;
+    };
+  }, []);
 
-  const alternar = (id) =>
-    setSelecionados((atual) => {
-      const novo = new Set(atual);
-      if (novo.has(id)) novo.delete(id);
-      else novo.add(id);
-      return novo;
-    });
+  const previsoes = useMemo(() => {
+    const lista = dados?.previsoes ?? [];
+    return setor ? lista.filter((p) => String(p.id_setor) === setor) : lista;
+  }, [dados, setor]);
 
-  const exportar = () =>
-    baixarCSV(
-      `dataset-ml-${new Date().toISOString().slice(0, 10)}.csv`,
-      [
-        "TAG",
-        "Equipamento",
-        "Setor",
-        "Tipo",
-        "IoT",
-        "Total OS",
-        ...TIPOS_MANUTENCAO.map((t) => `OS ${t.label.toLowerCase()}`),
-        "Falhas",
-        "Intervalo médio entre falhas (h)",
-        "MTTR (h)",
-        "Dias desde última falha",
-        "Problema frequente",
-        "Completude (%)",
-        "OS em aberto",
-      ],
-      itens.map((h) => [
-        h.equipamento.tag,
-        h.equipamento.nome,
-        h.equipamento.setor_nome,
-        h.equipamento.tipo_nome,
-        h.equipamento.tem_iot ? "sim" : "não",
-        h.totalOrdens,
-        ...TIPOS_MANUTENCAO.map((t) => h.porTipo[t.valor]),
-        h.falhas,
-        numeroCSV(h.intervaloMedioHoras, 1),
-        numeroCSV(h.mttrHoras, 1),
-        h.diasDesdeUltimaFalha ?? "",
-        h.tipoPredominante ? TIPO_PROBLEMA_LABELS[h.tipoPredominante] ?? h.tipoPredominante : "",
-        numeroCSV(h.completude * 100, 0),
-        h.abertas,
-      ]),
-    );
+  const horizonte = dados?.horizonte_dias ?? 30;
 
   return (
     <section
@@ -417,7 +362,6 @@ export function RelatoriosML({ historico, carregando }) {
               height: 38,
               borderRadius: 10,
               background: C.purple,
-              color: C.white,
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
@@ -427,105 +371,57 @@ export function RelatoriosML({ historico, carregando }) {
             <Ico name="sparkle" size={18} color={C.white} />
           </span>
           <div style={{ minWidth: 0 }}>
-            <h3 style={{ margin: 0, fontSize: "1rem", fontWeight: 700, color: C.gray900 }}>
-              Relatórios de Machine Learning
-            </h3>
+            <h3 style={{ margin: 0, fontSize: "1rem", fontWeight: 700, color: C.gray900 }}>Previsão de risco de falha</h3>
             <p style={{ margin: "3px 0 0", fontSize: "0.76rem", color: C.gray500 }}>
-              Escolha os equipamentos com OS para montar a base de análise preditiva.
+              Chance de cada equipamento falhar nos próximos {horizonte} dias, aprendida com o histórico de OS da empresa.
             </p>
           </div>
         </div>
-        <Selo>
-          <span style={{ width: 6, height: 6, borderRadius: "50%", background: C.purple }} />
-          Modelo ainda não instalado
-        </Selo>
+        {dados && (
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            {dados.estado === "ativo" ? (
+              <Selo cor={C.greenDark} fundo="#f0fdf4">
+                Modelo ativo
+              </Selo>
+            ) : (
+              <Selo cor={C.amberDark} fundo={C.amberLight}>
+                Modo coleta
+              </Selo>
+            )}
+            {dados.modelo?.dados_sinteticos && (
+              <Selo cor={C.purple} fundo={C.purpleLight}>
+                Treinado com dados sintéticos
+              </Selo>
+            )}
+          </div>
+        )}
       </header>
 
-      <div className="ceny-ml-grid" style={{ padding: "1.25rem" }}>
+      <div style={{ padding: "1.25rem" }}>
         {carregando ? (
-          <Vazio>Carregando equipamentos...</Vazio>
-        ) : !historico.length ? (
-          <Vazio>Nenhum equipamento teve ordem de serviço aberta ainda.</Vazio>
-        ) : (
-          <SeletorEquipamentos
-            historico={historico}
-            selecionados={selecionados}
-            onAlternar={alternar}
-            onTodos={(lista) =>
-              setSelecionados((atual) => new Set([...atual, ...lista.map((h) => h.equipamento.id_equipamento)]))
-            }
-            onLimpar={() => setSelecionados(new Set())}
-          />
-        )}
-
-        <div className="ceny-cq" style={{ display: "flex", flexDirection: "column", gap: "1rem", minWidth: 0 }}>
-          {!itens.length ? (
-            <div
-              style={{
-                border: `1px dashed ${C.gray300}`,
-                borderRadius: 10,
-                padding: "2.5rem 1.5rem",
-                textAlign: "center",
-                display: "flex",
-                flexDirection: "column",
-                alignItems: "center",
-                gap: 10,
-              }}
-            >
-              <span
-                style={{
-                  width: 44,
-                  height: 44,
-                  borderRadius: 12,
-                  background: C.purpleLight,
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}
-              >
-                <Ico name="cpu" size={20} color={C.purple} />
-              </span>
-              <div style={{ fontSize: "0.88rem", fontWeight: 650, color: C.gray900 }}>
-                Selecione equipamentos para analisar
-              </div>
-              <p style={{ margin: 0, fontSize: "0.78rem", color: C.gray500, maxWidth: 420, lineHeight: 1.5 }}>
-                Vamos reunir o histórico de ordens de serviço de cada um (falhas, tempos de reparo e tipos de
-                problema) e mostrar se já há dados suficientes para treinar os modelos.
-              </p>
-            </div>
-          ) : (
-            <>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-                <span style={{ fontSize: "0.85rem", fontWeight: 650, color: C.gray900 }}>
-                  Base de análise · {itens.length} equipamento{itens.length === 1 ? "" : "s"}
-                </span>
-                <div style={{ display: "flex", gap: 8 }}>
-                  <Btn variant="ghost" size="sm" icon="file" onClick={exportar}>
-                    Exportar dataset
-                  </Btn>
-                  <Tooltip text="Disponível quando o modelo de ML for instalado">
-                    <Btn size="sm" icon="sparkle" disabled>
-                      Executar análise
-                    </Btn>
-                  </Tooltip>
-                </div>
-              </div>
-              <ResumoBase itens={itens} />
-              <TabelaBase itens={itens} />
-            </>
-          )}
-
-          <div>
-            <div style={{ fontSize: "0.8rem", fontWeight: 650, color: C.gray900, marginBottom: 10 }}>
-              Análises previstas
-            </div>
-            <div className="ceny-grid-cards" style={{ gap: 10 }}>
-              {MODELOS.map((m) => (
-                <CartaoModelo key={m.titulo} modelo={m} aplicavel={!m.soIoT || !itens.length || algumIoT} />
-              ))}
-            </div>
+          <Vazio>Carregando previsão...</Vazio>
+        ) : erro ? (
+          <div
+            role="alert"
+            style={{
+              padding: "0.75rem 1rem",
+              borderRadius: 10,
+              border: "1px solid #fecaca",
+              color: C.redDark,
+              background: C.redLight,
+              fontSize: "0.8rem",
+            }}
+          >
+            {erro}
           </div>
-        </div>
+        ) : dados.estado === "coleta" ? (
+          <ModoColeta coleta={dados.coleta} />
+        ) : (
+          <div className="ceny-ml-grid">
+            <CartaoModelo modelo={dados.modelo} />
+            <RankingRisco previsoes={previsoes} horizonte={horizonte} />
+          </div>
+        )}
       </div>
     </section>
   );
