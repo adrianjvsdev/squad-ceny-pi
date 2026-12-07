@@ -6,7 +6,7 @@ import { formatarData, hojeISO, proximasDatas } from "@/lib/datas";
 import { errosPorCampo, parseApiError } from "@/lib/erros";
 import { atualizarPlano, criarPlano } from "@/lib/planosManutencao";
 import { PERIODICIDADES } from "@/lib/preventivas";
-import { Btn, Input, Modal, Select } from "@/app/components/ui";
+import { Alerta, Btn, Input, Modal, Select } from "@/app/components/ui";
 
 const DESCRICAO_MAX = 500;
 const INSTRUCOES_MAX = 2000;
@@ -356,21 +356,7 @@ function Formulario({
         ajuda="Vai na descrição de cada OS gerada."
       />
 
-      {erroGeral && (
-        <div
-          role="alert"
-          style={{
-            padding: "0.6rem 0.8rem",
-            background: C.redLight,
-            border: "1px solid #fecaca",
-            borderRadius: 8,
-            color: C.redDark,
-            fontSize: "0.8rem",
-          }}
-        >
-          {erroGeral}
-        </div>
-      )}
+      {erroGeral && <Alerta tipo="erro">{erroGeral}</Alerta>}
 
       <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
         <Btn variant="ghost" onClick={onCancelar} disabled={salvando}>

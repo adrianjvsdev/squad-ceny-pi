@@ -20,7 +20,8 @@ import {
   reabrirOrdemServico,
   rejeitarOrdemServico,
 } from "@/lib/ordensServico";
-import { Badge, Btn, Input, Modal, Select } from "@/app/components/ui";
+import { Alerta, Badge, Btn, Input, Modal, Select } from "@/app/components/ui";
+import { ConfirmarAcaoModal } from "@/app/components/dashboard/ConfirmarAcaoModal";
 import {
   ResumoTriagemIA,
   SeletorModoCriacao,
@@ -104,6 +105,7 @@ export function TicketsPage({ userType, profile }) {
   const [processandoInicio, setProcessandoInicio] = useState(false);
   const [processandoConclusao, setProcessandoConclusao] = useState(false);
   const [processandoLote, setProcessandoLote] = useState(false);
+  const [confirmandoDesativarAbertas, setConfirmandoDesativarAbertas] = useState(false);
 
   const equipamentosPorId = useMemo(
     () =>
@@ -487,20 +489,14 @@ export function TicketsPage({ userType, profile }) {
     }
   }
 
-  async function handleDesativarAbertas() {
+  // Lança o erro da API para o ConfirmarAcaoModal exibir.
+  async function confirmarDesativarAbertas() {
     if (!podeGerir(userType)) return;
-    const ok = confirm("Desativar todas as OS abertas, exceto as de IoT?");
-    if (!ok) return;
-
     setProcessandoLote(true);
     setErroTickets(null);
     try {
       await desativarOrdensAbertas();
       await carregarChamados();
-    } catch (e) {
-      setErroTickets(
-        parseApiError(e, "Nao foi possivel desativar as ordens abertas."),
-      );
     } finally {
       setProcessandoLote(false);
     }
@@ -523,7 +519,7 @@ export function TicketsPage({ userType, profile }) {
           {podeGerir(userType) && (
             <Btn
               variant="ghost"
-              onClick={handleDesativarAbertas}
+              onClick={() => setConfirmandoDesativarAbertas(true)}
               disabled={processandoLote}
             >
               {processandoLote ? "Desativando..." : "Desativar OS Abertas"}
@@ -585,35 +581,9 @@ export function TicketsPage({ userType, profile }) {
 
       <IndicadoresDiagnosticoIA indicadores={indicadoresIA} />
 
-      {erroRecursos && (
-        <div
-          style={{
-            padding: "0.75rem 1rem",
-            background: C.redLight,
-            border: "1px solid #fecaca",
-            borderRadius: 8,
-            color: C.redDark,
-            fontSize: "0.8rem",
-          }}
-        >
-          {erroRecursos}
-        </div>
-      )}
+      {erroRecursos && <Alerta tipo="erro">{erroRecursos}</Alerta>}
 
-      {erroTickets && (
-        <div
-          style={{
-            padding: "0.75rem 1rem",
-            background: C.redLight,
-            border: "1px solid #fecaca",
-            borderRadius: 8,
-            color: C.redDark,
-            fontSize: "0.8rem",
-          }}
-        >
-          {erroTickets}
-        </div>
-      )}
+      {erroTickets && <Alerta tipo="erro">{erroTickets}</Alerta>}
 
       {/* Tickets List */}
       <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
@@ -770,11 +740,7 @@ export function TicketsPage({ userType, profile }) {
             ) : (
               podeGerarDiagnostico && <GerarDiagnosticoCausa onGerar={handleGerarDiagnostico} />
             )}
-            {erroAprovacao && (
-              <p style={{ margin: 0, fontSize: "0.78rem", color: C.redDark }}>
-                {erroAprovacao}
-              </p>
-            )}
+            {erroAprovacao && <Alerta tipo="erro">{erroAprovacao}</Alerta>}
 
             {podeGerir(userType) &&
               (podeAprovarSelecionada ? (
@@ -1000,13 +966,11 @@ export function TicketsPage({ userType, profile }) {
             />
           </div>
 
-          {erroForm && <p style={{ margin: 0, fontSize: "0.78rem", color: C.redDark }}>{erroForm}</p>}
+          {erroForm && <Alerta tipo="erro">{erroForm}</Alerta>}
 
-          <div style={{ padding: "0.65rem 0.85rem", background: C.amberLight, border: `1px solid #fcd34d`, borderRadius: 8 }}>
-            <div style={{ fontSize: "0.75rem", color: C.amberDark }}>
-              <strong>Anexos:</strong> Você pode adicionar fotos ou documentos após criar o chamado.
-            </div>
-          </div>
+          <Alerta tipo="info">
+            <strong>Anexos:</strong> Você pode adicionar fotos ou documentos após criar o chamado.
+          </Alerta>
           <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
             <Btn variant="ghost" onClick={() => setShowModal(false)} disabled={salvandoChamado}>
               Cancelar
@@ -1018,6 +982,17 @@ export function TicketsPage({ userType, profile }) {
         </div>
         )}
       </Modal>
+
+      <ConfirmarAcaoModal
+        open={confirmandoDesativarAbertas}
+        onClose={() => setConfirmandoDesativarAbertas(false)}
+        titulo="Desativar OS abertas"
+        rotuloConfirmar="Desativar"
+        variante="danger"
+        onConfirmar={confirmarDesativarAbertas}
+      >
+        Desativar todas as OS abertas, exceto as de IoT?
+      </ConfirmarAcaoModal>
     </div>
   );
 }

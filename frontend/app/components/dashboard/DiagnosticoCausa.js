@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { C, font, TIPO_PROBLEMA_LABELS } from "@/lib/constants";
 import { formatarData } from "@/lib/datas";
-import { Badge, Btn, Ico, Select } from "@/app/components/ui";
+import { Alerta, Badge, Btn, Ico, Select } from "@/app/components/ui";
 
 // SCP-46: bloco "Diagnóstico de causa" exibido no detalhe da OS.
 // Consome o objeto `diagnostico_causa` da API (SCP-44/45). Os campos de
@@ -352,7 +352,7 @@ export function ResumoDiagnosticoCausa({ diagnostico, podeDescartar = false, onD
             style={textareaStyle}
             aria-label="Motivo do descarte"
           />
-          {erro && <span style={{ fontSize: "0.75rem", color: C.redDark }}>{erro}</span>}
+          {erro && <Alerta tipo="erro">{erro}</Alerta>}
           <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
             <Btn
               size="sm"
@@ -413,7 +413,7 @@ export function GerarDiagnosticoCausa({ onGerar }) {
         preventivas) e sugere causas prováveis e o que verificar primeiro. É só uma sugestão: a
         OS não muda.
       </p>
-      {erro && <span style={{ fontSize: "0.75rem", color: C.redDark }}>{erro}</span>}
+      {erro && <Alerta tipo="erro">{erro}</Alerta>}
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
         <span style={{ fontSize: "0.68rem", color: C.gray400 }}>
           Os dados da OS e do equipamento são enviados ao Gemini (Google).

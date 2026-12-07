@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { C } from "@/lib/constants";
 import { parseApiError } from "@/lib/erros";
 import { gerarDiagnosticoSetor, getDiagnosticoSetor } from "@/lib/setores";
-import { Badge, Btn, Ico, Modal } from "@/app/components/ui";
+import { Alerta, Badge, Btn, Ico, Modal } from "@/app/components/ui";
 
 // Diagnóstico geral do setor por IA (Mapa de Risco). Mostra o último
 // diagnóstico salvo e, para quem gere o setor (pode_gerar), permite gerar
@@ -108,21 +108,7 @@ export function DiagnosticoSetorModal({ setor, onClose }) {
           <p style={{ margin: 0, fontSize: "0.82rem", color: C.gray400 }}>Carregando...</p>
         )}
 
-        {erro && (
-          <div
-            role="alert"
-            style={{
-              padding: "0.6rem 0.8rem",
-              background: C.redLight,
-              border: "1px solid #fecaca",
-              borderRadius: 8,
-              color: C.redDark,
-              fontSize: "0.8rem",
-            }}
-          >
-            {erro}
-          </div>
-        )}
+        {erro && <Alerta tipo="erro">{erro}</Alerta>}
 
         {!carregando && dados && !diagnostico && !gerando && (
           <div
@@ -147,19 +133,9 @@ export function DiagnosticoSetorModal({ setor, onClose }) {
         )}
 
         {gerando && (
-          <div
-            role="status"
-            style={{
-              padding: "1rem",
-              background: C.blueLight,
-              border: "1px solid #c7d7fd",
-              borderRadius: 8,
-              fontSize: "0.82rem",
-              color: C.blueDark,
-            }}
-          >
+          <Alerta tipo="info">
             Analisando as OS do setor... isso pode levar até 30 segundos.
-          </div>
+          </Alerta>
         )}
 
         {diagnostico && !gerando && (

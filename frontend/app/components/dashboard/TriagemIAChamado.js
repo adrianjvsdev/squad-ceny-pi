@@ -8,7 +8,7 @@ import {
   TIPO_PROBLEMA_LABELS,
 } from "@/lib/constants";
 import { criarOrdemServico, triarOrdemServico } from "@/lib/ordensServico";
-import { Badge, Btn, Ico, Input, Select } from "@/app/components/ui";
+import { Alerta, Badge, Btn, Ico, Input, Select } from "@/app/components/ui";
 
 // Mesmos limites do TriagemTextoSerializer no backend.
 const TEXTO_MIN = 10;
@@ -62,22 +62,17 @@ function mensagemDoPreview(error) {
   return "Não foi possível analisar o texto. Verifique sua conexão e tente novamente.";
 }
 
-function Aviso({ cor = "amber", children }) {
-  const cores = {
-    amber: { bg: C.amberLight, border: "#fcd34d", text: C.amberDark },
-    red: { bg: C.redLight, border: "#fca5a5", text: C.redDark },
-    purple: { bg: C.purpleLight, border: "#c4b5fd", text: C.purpleDark },
-  };
-  const s = cores[cor];
+// Explicação da IA (conteúdo, não alerta): mantém o roxo usado para IA.
+function JustificativaIA({ children }) {
   return (
     <div
       style={{
         padding: "0.65rem 0.85rem",
-        background: s.bg,
-        border: `1px solid ${s.border}`,
+        background: C.purpleLight,
+        border: "1px solid #c4b5fd",
         borderRadius: 8,
         fontSize: "0.78rem",
-        color: s.text,
+        color: C.purpleDark,
         lineHeight: 1.5,
       }}
     >
@@ -283,7 +278,7 @@ export function TriagemIAChamado({ equipamentos, onCriado, onCancelar, onPreench
         </div>
 
         {erro && (
-          <Aviso cor="red">
+          <Alerta tipo="erro">
             {erro}
             {candidatos.length > 0 && (
               <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 8 }}>
@@ -300,7 +295,7 @@ export function TriagemIAChamado({ equipamentos, onCriado, onCancelar, onPreench
                 ))}
               </div>
             )}
-          </Aviso>
+          </Alerta>
         )}
 
         <p style={{ margin: 0, fontSize: "0.7rem", color: C.gray400 }}>
@@ -354,15 +349,15 @@ export function TriagemIAChamado({ equipamentos, onCriado, onCancelar, onPreench
         </Badge>
       </div>
 
-      <Aviso cor="purple">
+      <JustificativaIA>
         <strong>Por que esta prioridade:</strong> {triagem.justificativa_prioridade}
-      </Aviso>
+      </JustificativaIA>
 
       {triagem.confianca < 0.6 && (
-        <Aviso>
+        <Alerta tipo="aviso">
           A IA teve <strong>baixa confiança</strong> nesta triagem. Revise os campos com
           atenção antes de confirmar.
-        </Aviso>
+        </Alerta>
       )}
 
       <Input
@@ -383,14 +378,14 @@ export function TriagemIAChamado({ equipamentos, onCriado, onCancelar, onPreench
       </div>
 
       {triagem.campos_faltantes.length > 0 && (
-        <Aviso>
+        <Alerta tipo="aviso">
           <strong>Para ajudar o técnico, considere acrescentar à descrição:</strong>
           <ul style={{ margin: "4px 0 0", paddingLeft: "1.1rem" }}>
             {triagem.campos_faltantes.map((campo) => (
               <li key={campo}>{campo}</li>
             ))}
           </ul>
-        </Aviso>
+        </Alerta>
       )}
 
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.85rem" }}>
@@ -420,24 +415,24 @@ export function TriagemIAChamado({ equipamentos, onCriado, onCancelar, onPreench
       </div>
 
       {rebaixouComRisco && (
-        <Aviso>
+        <Alerta tipo="aviso">
           A IA identificou <strong>risco à segurança</strong>. A recomendação é prioridade
           Alta ou Crítica.
-        </Aviso>
+        </Alerta>
       )}
 
       {equipamentoInativo && (
-        <Aviso cor="red">
+        <Alerta tipo="erro">
           Este equipamento está <strong>inativo</strong> e não pode receber uma ordem de
           serviço. Escolha outro equipamento.
-        </Aviso>
+        </Alerta>
       )}
 
       <div style={{ fontSize: "0.72rem", color: C.gray500 }}>
         Tipo: <strong>Manutenção Corretiva</strong> · Analisado por {triagem.modelo_usado}
       </div>
 
-      {erro && <p style={{ margin: 0, fontSize: "0.78rem", color: C.redDark }}>{erro}</p>}
+      {erro && <Alerta tipo="erro">{erro}</Alerta>}
 
       <div style={{ display: "flex", gap: 8, justifyContent: "flex-end", flexWrap: "wrap" }}>
         <Btn variant="ghost" onClick={voltarParaDescricao} disabled={confirmando}>

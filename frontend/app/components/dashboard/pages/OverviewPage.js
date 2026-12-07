@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { C } from "@/lib/constants";
 import { listEquipamentos } from "@/lib/equipamentos";
 import { listOrdensServico } from "@/lib/ordensServico";
-import { Badge, Ico } from "@/app/components/ui";
+import { Alerta, Badge, Ico } from "@/app/components/ui";
 
 const PRIORIDADE_LABELS = {
   baixa: "Baixa",
@@ -266,17 +266,9 @@ export function OverviewPage() {
           </Badge>
         </div>
         {erro && (
-          <div
-            style={{
-              padding: "0.75rem 1rem",
-              borderBottom: `1px solid ${C.gray200}`,
-              color: C.redDark,
-              background: C.redLight,
-              fontSize: "0.78rem",
-            }}
-          >
+          <Alerta tipo="erro" style={{ margin: "0.75rem 1rem" }}>
             {erro}
-          </div>
+          </Alerta>
         )}
         <div style={{ overflowX: "auto" }}>
           <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.82rem" }}>

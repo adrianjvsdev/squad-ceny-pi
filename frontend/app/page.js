@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { C, font } from "@/lib/constants";
-import { Badge, Btn, Ico, Input } from "@/app/components/ui";
+import { Alerta, Badge, Btn, Ico, Input } from "@/app/components/ui";
 import { CenyLogo, CenyWordmark } from "@/app/components/brand/CenyLogo";
 import { registroRequest } from "@/lib/auth";
 
@@ -1340,20 +1340,9 @@ export default function HomePage() {
             </div>
 
             {erroGeral && (
-              <div
-                role="alert"
-                style={{
-                  margin: "0 0 1rem",
-                  padding: "0.65rem 0.85rem",
-                  borderRadius: 8,
-                  background: C.redLight,
-                  border: "1px solid #fecaca",
-                  fontSize: "0.82rem",
-                  color: C.redDark,
-                }}
-              >
+              <Alerta tipo="erro" style={{ margin: "0 0 1rem" }}>
                 {erroGeral}
-              </div>
+              </Alerta>
             )}
 
             <Btn

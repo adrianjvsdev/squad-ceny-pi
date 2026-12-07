@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { C, NOME_MAX_LENGTH } from "@/lib/constants";
 import {
+  Alerta,
   Badge,
   Btn,
   Checkbox,
@@ -21,6 +22,7 @@ import { listPlanos } from "@/lib/planosManutencao";
 import { getSetoresGeridos, getUsuarioSetores } from "@/lib/usuarios";
 import { AcoesEmLote } from "../AcoesEmLote";
 import { AgendarManutencaoModal } from "../AgendarManutencaoModal";
+import { ConfirmarAcaoModal } from "../ConfirmarAcaoModal";
 import { PlanosDoEquipamento } from "../preventivas/PlanosDoEquipamento";
 import { PrazoManutencao } from "../preventivas/PrazoManutencao";
 
@@ -241,6 +243,8 @@ export function InventoryPage({ userType }) {
   // id do equipamento em edição; null = modal em modo de cadastro
   const [editandoEquipId, setEditandoEquipId] = useState(null);
   const [alterandoStatusId, setAlterandoStatusId] = useState(null);
+  // Equipamento aguardando confirmação para desativar ou reativar.
+  const [confirmandoStatus, setConfirmandoStatus] = useState(null);
   // Mensagem de sucesso no topo da página (TAG gerada, agendamento salvo).
   const [aviso, setAviso] = useState(null);
 
@@ -488,24 +492,10 @@ export function InventoryPage({ userType }) {
     }
   }
 
-  async function handleDeletarEquip(id) {
-    if (!confirm("Tem certeza que deseja deletar este equipamento?")) return;
-
-    try {
-      await equipamentosAPI.deletarEquipamento(id);
-      await carregarEquipamentos();
-    } catch (e) {
-      alert("Erro ao deletar equipamento.");
-    }
-  }
-
-  async function handleAlternarAtivo(equip) {
+  // Lança o erro da API para o ConfirmarAcaoModal exibir (ex.: reativar
+  // equipamento de setor inativo devolve 400 explicando o motivo).
+  async function confirmarAlternarAtivo(equip) {
     const desativar = equip.statusBackend !== "inativo";
-    const mensagem = desativar
-      ? `Desativar "${equip.name}"? Ele deixará de gerar ordens preventivas e alertas IoT, e não poderá receber novas ordens de serviço.`
-      : `Reativar "${equip.name}"?`;
-    if (!confirm(mensagem)) return;
-
     setAlterandoStatusId(equip.id_equipamento);
     try {
       const atualizado = await equipamentosAPI.atualizarEquipamento(
@@ -526,14 +516,6 @@ export function InventoryPage({ userType }) {
               }
             : e,
         ),
-      );
-    } catch (e) {
-      // Ex.: reativar equipamento de setor inativo devolve 400 explicando o motivo.
-      const detail = e?.response?.data;
-      alert(
-        detail && typeof detail === "object"
-          ? Object.values(detail).flat().join(" ")
-          : `Erro ao ${desativar ? "desativar" : "reativar"} equipamento.`,
       );
     } finally {
       setAlterandoStatusId(null);
@@ -682,47 +664,12 @@ export function InventoryPage({ userType }) {
       </div>
 
       {aviso && (
-        <div
-          role="status"
-          style={{
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-            gap: 12,
-            padding: "0.7rem 1rem",
-            background: C.greenLight,
-            border: "1px solid #bbf7d0",
-            borderRadius: 8,
-            color: C.greenDark,
-            fontSize: "0.82rem",
-          }}
-        >
-          <span>{aviso}</span>
-          <button
-            type="button"
-            onClick={() => setAviso(null)}
-            aria-label="Fechar aviso"
-            style={{ border: "none", background: "none", cursor: "pointer", color: "inherit", fontSize: "1rem" }}
-          >
-            ×
-          </button>
-        </div>
+        <Alerta tipo="sucesso" onFechar={() => setAviso(null)}>
+          {aviso}
+        </Alerta>
       )}
 
-      {erroEquipamentos && (
-        <div
-          style={{
-            padding: "0.75rem 1rem",
-            background: C.redLight,
-            border: "1px solid #fecaca",
-            borderRadius: 8,
-            color: C.red,
-            fontSize: "0.85rem",
-          }}
-        >
-          {erroEquipamentos}
-        </div>
-      )}
+      {erroEquipamentos && <Alerta tipo="erro">{erroEquipamentos}</Alerta>}
 
       {/* Filters */}
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
@@ -1000,7 +947,7 @@ export function InventoryPage({ userType }) {
                               : "ghost"
                           }
                           icon="power"
-                          onClick={() => handleAlternarAtivo(eq)}
+                          onClick={() => setConfirmandoStatus(eq)}
                           disabled={alterandoStatusId === eq.id_equipamento}
                         >
                           {eq.statusBackend === "inativo"
@@ -1173,6 +1120,35 @@ export function InventoryPage({ userType }) {
       </Modal>
 
       {/* Agendar / editar manutenção preventiva (o mesmo da aba Preventivas) */}
+      <ConfirmarAcaoModal
+        open={Boolean(confirmandoStatus)}
+        onClose={() => setConfirmandoStatus(null)}
+        titulo={
+          confirmandoStatus?.statusBackend === "inativo"
+            ? "Reativar equipamento"
+            : "Desativar equipamento"
+        }
+        rotuloConfirmar={
+          confirmandoStatus?.statusBackend === "inativo" ? "Reativar" : "Desativar"
+        }
+        variante={
+          confirmandoStatus?.statusBackend === "inativo" ? "primary" : "danger"
+        }
+        onConfirmar={() => confirmarAlternarAtivo(confirmandoStatus)}
+      >
+        {confirmandoStatus?.statusBackend === "inativo" ? (
+          <>
+            Reativar <strong>{confirmandoStatus?.name}</strong>?
+          </>
+        ) : (
+          <>
+            Desativar <strong>{confirmandoStatus?.name}</strong>? Ele deixará de gerar
+            ordens preventivas e alertas IoT, e não poderá receber novas ordens de
+            serviço.
+          </>
+        )}
+      </ConfirmarAcaoModal>
+
       <AgendarManutencaoModal
         open={agendar.open}
         plano={agendar.plano}
@@ -1197,11 +1173,7 @@ export function InventoryPage({ userType }) {
             maxLength={NOME_MAX_LENGTH}
             onChange={(e) => setNomeSetor(e.target.value)}
           />
-          {erroSetor && (
-            <p style={{ margin: 0, fontSize: "0.78rem", color: "red" }}>
-              {erroSetor}
-            </p>
-          )}
+          {erroSetor && <Alerta tipo="erro">{erroSetor}</Alerta>}
           <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
             <Btn
               variant="ghost"
@@ -1256,11 +1228,7 @@ export function InventoryPage({ userType }) {
               }}
             />
           </div>
-          {erroTipo && (
-            <p style={{ margin: 0, fontSize: "0.78rem", color: "red" }}>
-              {erroTipo}
-            </p>
-          )}
+          {erroTipo && <Alerta tipo="erro">{erroTipo}</Alerta>}
           <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
             <Btn
               variant="ghost"
@@ -1394,11 +1362,7 @@ export function InventoryPage({ userType }) {
             </label>
             <IoTBadge />
           </div>
-          {erroEquip && (
-            <p style={{ margin: 0, fontSize: "0.78rem", color: "red" }}>
-              {erroEquip}
-            </p>
-          )}
+          {erroEquip && <Alerta tipo="erro">{erroEquip}</Alerta>}
           <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
             <Btn
               variant="ghost"
