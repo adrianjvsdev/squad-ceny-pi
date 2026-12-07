@@ -19,7 +19,7 @@ import { SITUACAO_PLANO } from "@/lib/preventivas";
 import { getSetores } from "@/lib/setores";
 import { getUsuarioSetores } from "@/lib/usuarios";
 import { podeGerir } from "@/lib/auth";
-import { Btn, Input, Select } from "@/app/components/ui";
+import { Alerta, Btn, Input, Select } from "@/app/components/ui";
 import { AgendarManutencaoModal } from "../AgendarManutencaoModal";
 import { ConfirmarAcaoModal } from "../ConfirmarAcaoModal";
 import { AgendaPreventivas } from "../preventivas/AgendaPreventivas";
@@ -46,39 +46,6 @@ const ORDEM_SITUACAO = [
 
 function contem(texto, busca) {
   return String(texto ?? "").toLowerCase().includes(busca);
-}
-
-function Alerta({ tipo, children, onFechar }) {
-  const erro = tipo === "erro";
-  return (
-    <div
-      role={erro ? "alert" : "status"}
-      style={{
-        display: "flex",
-        justifyContent: "space-between",
-        alignItems: "center",
-        gap: 12,
-        padding: "0.7rem 1rem",
-        background: erro ? C.redLight : C.greenLight,
-        border: `1px solid ${erro ? C.red : C.green}`,
-        borderRadius: 8,
-        color: erro ? C.redDark : C.greenDark,
-        fontSize: "0.8rem",
-      }}
-    >
-      <span>{children}</span>
-      {onFechar && (
-        <button
-          type="button"
-          onClick={onFechar}
-          aria-label="Fechar aviso"
-          style={{ border: "none", background: "none", cursor: "pointer", color: "inherit", fontSize: "1rem" }}
-        >
-          ×
-        </button>
-      )}
-    </div>
-  );
 }
 
 function Alternador({ opcoes, valor, onChange, rotulo }) {

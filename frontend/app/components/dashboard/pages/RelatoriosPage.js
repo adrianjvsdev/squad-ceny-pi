@@ -21,7 +21,7 @@ import { listEquipamentos } from "@/lib/equipamentos";
 import { parseApiError } from "@/lib/erros";
 import { listOrdensServico } from "@/lib/ordensServico";
 import { getIndicadores } from "@/lib/planosManutencao";
-import { Ico, Select } from "@/app/components/ui";
+import { Alerta, Ico, Select } from "@/app/components/ui";
 import { BarrasHorizontais, ColunasEmpilhadas } from "../relatorios/Graficos";
 import { CartaoIndicador, Painel } from "../relatorios/Painel";
 import { RelatoriosML } from "../relatorios/RelatoriosML";
@@ -245,21 +245,7 @@ export function RelatoriosPage() {
         </div>
       </div>
 
-      {erro && (
-        <div
-          role="alert"
-          style={{
-            padding: "0.75rem 1rem",
-            borderRadius: 10,
-            border: "1px solid #fecaca",
-            color: C.redDark,
-            background: C.redLight,
-            fontSize: "0.8rem",
-          }}
-        >
-          {erro}
-        </div>
-      )}
+      {erro && <Alerta tipo="erro">{erro}</Alerta>}
 
       {/* Confiabilidade */}
       <TituloSecao

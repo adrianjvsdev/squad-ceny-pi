@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { C, font } from "@/lib/constants";
-import { Ico, Input } from "@/app/components/ui";
+import { Alerta, Ico, Input } from "@/app/components/ui";
 import { CenyLogo, CenyWordmark } from "@/app/components/brand/CenyLogo";
 import { loginRequest, getUserProfile } from "@/lib/auth";
 
@@ -234,25 +234,7 @@ export default function LoginPage() {
               style={{ height: 44 }}
             />
 
-            {error && (
-              <div
-                role="alert"
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  gap: 8,
-                  padding: "0.65rem 0.8rem",
-                  borderRadius: 8,
-                  background: C.redLight,
-                  border: "1px solid #fecaca",
-                  color: C.redDark,
-                  fontSize: "0.83rem",
-                }}
-              >
-                <Ico name="info" size={15} />
-                {error}
-              </div>
-            )}
+            {error && <Alerta tipo="erro">{error}</Alerta>}
 
             {/* type="submit" garante que o form captura o Enter nativamente */}
             <button

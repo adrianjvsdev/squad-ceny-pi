@@ -59,6 +59,67 @@ export function Badge({ children, color = "blue" }) {
 }
 
 // ============================================================
+// ALERTA
+// ============================================================
+// Padrão para mensagens de feedback (no lugar do alert() do navegador e de
+// caixas coloridas montadas à mão). Erro de um campo específico continua no
+// FieldError, embaixo do campo.
+// tipo: "erro" | "aviso" | "sucesso" | "info"
+// onFechar: se passado, mostra o X para dispensar a mensagem.
+// style: só para margem/posição; cor e forma vêm do tipo.
+const ESTILOS_ALERTA = {
+  erro: { bg: C.redLight, borda: "#fecaca", texto: C.redDark, icone: "alert" },
+  aviso: { bg: C.amberLight, borda: "#fde68a", texto: C.amberDark, icone: "alert" },
+  sucesso: { bg: "#f0fdf4", borda: "#bbf7d0", texto: C.greenDark, icone: "check" },
+  info: { bg: C.blueLight, borda: "#c7d7fd", texto: C.blueDark, icone: "info" },
+};
+
+export function Alerta({ tipo = "info", children, onFechar, style }) {
+  const s = ESTILOS_ALERTA[tipo] || ESTILOS_ALERTA.info;
+  return (
+    <div
+      role={tipo === "erro" ? "alert" : "status"}
+      style={{
+        ...style,
+        display: "flex",
+        alignItems: "flex-start",
+        gap: 8,
+        padding: "0.65rem 0.85rem",
+        background: s.bg,
+        border: `1px solid ${s.borda}`,
+        borderRadius: 8,
+        color: s.texto,
+        fontSize: "0.8rem",
+        lineHeight: 1.5,
+      }}
+    >
+      <span style={{ display: "flex", flexShrink: 0, marginTop: 2 }}>
+        <Ico name={s.icone} size={14} />
+      </span>
+      <div style={{ flex: 1, minWidth: 0 }}>{children}</div>
+      {onFechar && (
+        <button
+          type="button"
+          onClick={onFechar}
+          aria-label="Fechar aviso"
+          style={{
+            display: "flex",
+            flexShrink: 0,
+            padding: 2,
+            border: "none",
+            background: "none",
+            cursor: "pointer",
+            color: "inherit",
+          }}
+        >
+          <Ico name="x" size={14} />
+        </button>
+      )}
+    </div>
+  );
+}
+
+// ============================================================
 // IOT BADGE
 // ============================================================
 export function IoTBadge() {

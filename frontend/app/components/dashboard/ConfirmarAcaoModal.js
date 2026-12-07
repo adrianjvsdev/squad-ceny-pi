@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { C } from "@/lib/constants";
 import { parseApiError } from "@/lib/erros";
-import { Btn, Modal } from "@/app/components/ui";
+import { Alerta, Btn, Modal } from "@/app/components/ui";
 
 // Confirmação de ação com efeito (no lugar do confirm() do navegador): mostra
 // o que vai acontecer, trava enquanto processa e exibe o erro da API.
@@ -50,21 +50,7 @@ export function ConfirmarAcaoModal({
         <div style={{ fontSize: "0.85rem", color: C.gray700, lineHeight: 1.5 }}>
           {children}
         </div>
-        {erro && (
-          <div
-            role="alert"
-            style={{
-              padding: "0.6rem 0.8rem",
-              background: C.redLight,
-              border: "1px solid #fecaca",
-              borderRadius: 8,
-              color: C.redDark,
-              fontSize: "0.8rem",
-            }}
-          >
-            {erro}
-          </div>
-        )}
+        {erro && <Alerta tipo="erro">{erro}</Alerta>}
         <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
           <Btn variant="ghost" onClick={fechar} disabled={processando}>
             Cancelar

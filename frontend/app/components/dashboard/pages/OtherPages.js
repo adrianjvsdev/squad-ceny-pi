@@ -7,7 +7,8 @@ import { listOrdensServico } from "@/lib/ordensServico";
 import { buildRiskZones, normalizeApiList } from "@/lib/riskMap";
 import { getSetores, updateSetor } from "@/lib/setores";
 import { getUsuarioAtual, updateProfile } from "@/lib/usuarios";
-import { Badge, Btn, Ico, Input, IoTBadge, Modal } from "@/app/components/ui";
+import { Alerta, Badge, Btn, Ico, Input, IoTBadge, Modal } from "@/app/components/ui";
+import { ConfirmarAcaoModal } from "../ConfirmarAcaoModal";
 import { DiagnosticoSetorModal } from "../DiagnosticoSetorModal";
 
 function parseApiError(error, fallback) {
@@ -41,6 +42,10 @@ export function RiskMapPage({ userType }) {
   const [salvandoSetor, setSalvandoSetor] = useState(false);
   const [erroSetor, setErroSetor] = useState(null);
   const [alterandoSetorAtivo, setAlterandoSetorAtivo] = useState(false);
+  // Setor aguardando confirmação para desativar ou reativar.
+  const [confirmandoSetor, setConfirmandoSetor] = useState(null);
+  // Motivo de não poder desativar: { zoneId, texto }. Só aparece no setor dele.
+  const [avisoSetor, setAvisoSetor] = useState(null);
 
   // Diagnóstico do setor por IA (zona aberta no modal, ou null)
   const [diagnosticoDe, setDiagnosticoDe] = useState(null);
@@ -149,42 +154,48 @@ export function RiskMapPage({ userType }) {
     }
   }
 
-  async function handleAlternarSetorAtivo(zone) {
-    const desativar = zone.ativo;
+  function handleAlternarSetorAtivo(zone) {
     // O backend também barra; aqui só evita pedir uma confirmação inútil.
-    if (desativar && zone.activeOrders > 0) {
-      alert(
-        `Não é possível desativar o setor "${zone.label}": há ${zone.activeOrders} OS em aberto em equipamentos dele. Conclua ou cancele as OS antes.`,
-      );
+    if (zone.ativo && zone.activeOrders > 0) {
+      setAvisoSetor({
+        zoneId: zone.id,
+        texto: `Não é possível desativar o setor "${zone.label}": há ${zone.activeOrders} OS em aberto em equipamentos dele. Conclua ou cancele as OS antes.`,
+      });
       return;
     }
-    const equipsAtivos = zone.equips.filter(
-      (e) => e.status !== "inativo",
-    ).length;
-    const mensagem = desativar
-      ? `Desativar o setor "${zone.label}"?` +
+    setAvisoSetor(null);
+    setConfirmandoSetor(zone);
+  }
+
+  function mensagemAlternarSetor(zone) {
+    if (!zone) return "";
+    if (zone.ativo) {
+      const equipsAtivos = zone.equips.filter(
+        (e) => e.status !== "inativo",
+      ).length;
+      return (
+        `Desativar o setor "${zone.label}"?` +
         (equipsAtivos > 0
           ? ` Os ${equipsAtivos} equipamento(s) ativo(s) dele também serão desativados.`
           : "") +
         " Reativar o setor depois não reativa os equipamentos."
-      : `Reativar o setor "${zone.label}"?` +
-        (zone.equips.length > 0
-          ? " Os equipamentos dele continuam inativos até serem reativados no Inventário."
-          : "");
-    if (!confirm(mensagem)) return;
+      );
+    }
+    return (
+      `Reativar o setor "${zone.label}"?` +
+      (zone.equips.length > 0
+        ? " Os equipamentos dele continuam inativos até serem reativados no Inventário."
+        : "")
+    );
+  }
 
+  // Lança o erro da API para o ConfirmarAcaoModal exibir.
+  async function confirmarAlternarSetorAtivo(zone) {
     setAlterandoSetorAtivo(true);
     try {
       await updateSetor(zone.id, { ativo: !zone.ativo });
       // Recarrega tudo: desativar o setor também muda o status dos equipamentos.
       await carregarMapa();
-    } catch (e) {
-      alert(
-        parseApiError(
-          e,
-          `Erro ao ${desativar ? "desativar" : "reativar"} setor.`,
-        ),
-      );
     } finally {
       setAlterandoSetorAtivo(false);
     }
@@ -537,6 +548,15 @@ export function RiskMapPage({ userType }) {
                   </Btn>
                 </div>
               )}
+              {avisoSetor?.zoneId === selectedZone.id && (
+                <Alerta
+                  tipo="aviso"
+                  onFechar={() => setAvisoSetor(null)}
+                  style={{ marginBottom: "0.75rem" }}
+                >
+                  {avisoSetor.texto}
+                </Alerta>
+              )}
               {selectedZone.ativo && (
                 <Btn
                   size="sm"
@@ -794,6 +814,17 @@ export function RiskMapPage({ userType }) {
         </div>
       </div>
 
+      <ConfirmarAcaoModal
+        open={Boolean(confirmandoSetor)}
+        onClose={() => setConfirmandoSetor(null)}
+        titulo={confirmandoSetor?.ativo ? "Desativar setor" : "Reativar setor"}
+        rotuloConfirmar={confirmandoSetor?.ativo ? "Desativar" : "Reativar"}
+        variante={confirmandoSetor?.ativo ? "danger" : "primary"}
+        onConfirmar={() => confirmarAlternarSetorAtivo(confirmandoSetor)}
+      >
+        {mensagemAlternarSetor(confirmandoSetor)}
+      </ConfirmarAcaoModal>
+
       <DiagnosticoSetorModal
         setor={diagnosticoDe}
         onClose={() => setDiagnosticoDe(null)}
@@ -812,11 +843,7 @@ export function RiskMapPage({ userType }) {
             maxLength={NOME_MAX_LENGTH}
             onChange={(e) => setNomeSetor(e.target.value)}
           />
-          {erroSetor && (
-            <p style={{ margin: 0, fontSize: "0.78rem", color: "red" }}>
-              {erroSetor}
-            </p>
-          )}
+          {erroSetor && <Alerta tipo="erro">{erroSetor}</Alerta>}
           <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
             <Btn
               variant="ghost"
@@ -1126,36 +1153,16 @@ export function SettingsPage({ onProfileUpdate }) {
             ? "Você receberá notificações sobre alertas IoT, chamados e relatórios."
             : "Todas as notificações estão desativadas."}
         </p>
-                {error && (
-          <div
-            style={{
-              padding: "0.75rem",
-              background: C.redLight,
-              border: `1px solid #fca5a5`,
-              borderRadius: 8,
-              marginBottom: "1rem",
-              fontSize: "0.78rem",
-              color: C.redDark,
-            }}
-          >
+        {error && (
+          <Alerta tipo="erro" style={{ marginTop: "1rem" }}>
             {error}
-          </div>
+          </Alerta>
         )}
 
         {success && (
-          <div
-            style={{
-              padding: "0.75rem",
-              background: "#dcfce7",
-              border: `1px solid #86efac`,
-              borderRadius: 8,
-              marginBottom: "1rem",
-              fontSize: "0.78rem",
-              color: "#15803d",
-            }}
-          >
+          <Alerta tipo="sucesso" style={{ marginTop: "1rem" }}>
             Alterações salvas com sucesso!
-          </div>
+          </Alerta>
         )}
         <div style={{ marginTop: "1rem" }}>
           <Btn size="sm" onClick={handleSave} disabled={saving}>

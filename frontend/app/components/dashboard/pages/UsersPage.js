@@ -3,9 +3,10 @@
 import { useState, useEffect, useCallback } from "react";
 import { C } from "@/lib/constants";
 import { PERFIS } from "@/lib/auth";
-import { Badge, Btn, Checkbox, Ico, Input, Modal, Select } from "@/app/components/ui";
+import { Alerta, Badge, Btn, Checkbox, Ico, Input, Modal, Select } from "@/app/components/ui";
 import { useSelecaoEmLote } from "@/app/hooks/useSelecaoEmLote";
 import { AcoesEmLote } from "../AcoesEmLote";
+import { ConfirmarAcaoModal } from "../ConfirmarAcaoModal";
 import {
   getUsuarios,
   createUsuario,
@@ -125,6 +126,8 @@ export function UsersPage({ userType, profile }) {
   const [editando, setEditando] = useState(null); // usuário sendo editado (objeto completo)
   const [form, setForm] = useState(FORM_VAZIO);
   const [formErro, setFormErro] = useState(null);
+  // Usuário aguardando confirmação de exclusão.
+  const [excluindo, setExcluindo] = useState(null);
 
   // ─── Carga inicial ───────────────────────────────────────────────────────
 
@@ -296,19 +299,10 @@ export function UsersPage({ userType, profile }) {
     return undefined;
   }
 
-  async function handleExcluir(u) {
-    if (
-      !confirm(
-        `Excluir o usuário "${u.nome}"? Esta ação não pode ser desfeita.`,
-      )
-    )
-      return;
-    try {
-      await deleteUsuario(u.id_usuario);
-      await carregar();
-    } catch {
-      alert("Não foi possível excluir o usuário.");
-    }
+  // Lança o erro da API para o ConfirmarAcaoModal exibir.
+  async function confirmarExcluir(u) {
+    await deleteUsuario(u.id_usuario);
+    await carregar();
   }
 
   // ─── Render ──────────────────────────────────────────────────────────────
@@ -332,25 +326,14 @@ export function UsersPage({ userType, profile }) {
 
   if (erro) {
     return (
-      <div
-        style={{
-          padding: "2rem",
-          textAlign: "center",
-          color: "red",
-          fontSize: "0.85rem",
-        }}
-      >
+      <Alerta tipo="erro">
         {erro}
-        <br />
-        <Btn
-          size="sm"
-          variant="ghost"
-          onClick={carregar}
-          style={{ marginTop: 8 }}
-        >
-          Tentar novamente
-        </Btn>
-      </div>
+        <div style={{ marginTop: 8 }}>
+          <Btn size="sm" variant="ghost" onClick={carregar}>
+            Tentar novamente
+          </Btn>
+        </div>
+      </Alerta>
     );
   }
 
@@ -598,7 +581,7 @@ export function UsersPage({ userType, profile }) {
                             size="sm"
                             variant="ghost"
                             icon="trash"
-                            onClick={() => handleExcluir(u)}
+                            onClick={() => setExcluindo(u)}
                           >
                             Excluir
                           </Btn>
@@ -824,11 +807,7 @@ export function UsersPage({ userType, profile }) {
             </Select>
           )}
 
-          {formErro && (
-            <p style={{ margin: 0, fontSize: "0.78rem", color: "red" }}>
-              {formErro}
-            </p>
-          )}
+          {formErro && <Alerta tipo="erro">{formErro}</Alerta>}
 
           <div
             style={{
@@ -851,6 +830,18 @@ export function UsersPage({ userType, profile }) {
           </div>
         </div>
       </Modal>
+
+      <ConfirmarAcaoModal
+        open={Boolean(excluindo)}
+        onClose={() => setExcluindo(null)}
+        titulo="Excluir usuário"
+        rotuloConfirmar="Excluir"
+        variante="danger"
+        onConfirmar={() => confirmarExcluir(excluindo)}
+      >
+        Excluir o usuário <strong>{excluindo?.nome}</strong>? Esta ação não pode ser
+        desfeita.
+      </ConfirmarAcaoModal>
     </div>
   );
 }
