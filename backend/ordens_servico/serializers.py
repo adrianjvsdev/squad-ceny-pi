@@ -132,7 +132,6 @@ class OrdemServicoSerializer(serializers.ModelSerializer):
             "prioridade",
             "status",
             "tipo_manutencao",
-            "custo",
             "data_abertura",
             "data_inicio",
             "data_fim",

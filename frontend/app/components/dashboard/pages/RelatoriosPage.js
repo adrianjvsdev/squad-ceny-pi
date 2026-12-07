@@ -8,9 +8,7 @@ import {
   comoLista,
   falhasPorTipoProblema,
   formatarHoras,
-  formatarMoeda,
   formatarPercentual,
-  historicoParaML,
   janelaAnterior,
   janelaDoPeriodo,
   ordensPorPeriodo,
@@ -187,11 +185,6 @@ export function RelatoriosPage() {
     };
   }, [ordensFiltradas, equipamentosFiltrados, dias]);
 
-  const historico = useMemo(
-    () => historicoParaML(ordensFiltradas, equipamentosFiltrados),
-    [ordensFiltradas, equipamentosFiltrados],
-  );
-
   const { atual, anterior, gestao } = relatorio;
   const frota = atual.frota;
   const periodoLabel = PERIODOS.find((p) => p.dias === dias)?.label.toLowerCase();
@@ -316,8 +309,8 @@ export function RelatoriosPage() {
       <ComoCalculamos />
 
       {/* Gestão da manutenção */}
-      <TituloSecao titulo="Gestão da manutenção" descricao="Planejamento, backlog e custos no período selecionado." />
-      <div className="ceny-grid-4">
+      <TituloSecao titulo="Gestão da manutenção" descricao="Planejamento e backlog no período selecionado." />
+      <div className="ceny-grid-3">
         <CartaoIndicador
           titulo="Aderência ao plano preventivo"
           valor={formatarPercentual(aderencia?.percentual, 0)}
@@ -353,29 +346,21 @@ export function RelatoriosPage() {
           fundo={gestao.backlogCriticas ? C.redLight : C.gray100}
           carregando={carregando}
         />
-        <CartaoIndicador
-          titulo="Custo de manutenção"
-          valor={formatarMoeda(gestao.custo.total)}
-          detalhe={`${formatarMoeda(gestao.custo.corretiva)} em corretivas`}
-          icone="layers"
-          cor={C.gray700}
-          fundo={C.gray100}
-          carregando={carregando}
-        />
       </div>
 
       {/* Gráficos */}
-      <div className="ceny-stack-mobile" style={{ display: "grid", gridTemplateColumns: "minmax(0, 3fr) minmax(0, 2fr)", gap: "1rem" }}>
-        <Painel
-          titulo="Ordens de serviço por tipo"
-          subtitulo={`Abertas por ${relatorio.porPeriodo.unidade} · ${periodoLabel}`}
-        >
-          <ColunasEmpilhadas
-            baldes={relatorio.porPeriodo.baldes}
-            series={TIPOS_MANUTENCAO}
-            unidade={relatorio.porPeriodo.unidade}
-          />
-        </Painel>
+      <Painel
+        titulo="Ordens de serviço por tipo"
+        subtitulo={`Abertas por ${relatorio.porPeriodo.unidade} · ${periodoLabel}`}
+      >
+        <ColunasEmpilhadas
+          baldes={relatorio.porPeriodo.baldes}
+          series={TIPOS_MANUTENCAO}
+          unidade={relatorio.porPeriodo.unidade}
+        />
+      </Painel>
+
+      <div className="ceny-stack-mobile" style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: "1rem" }}>
         <Painel titulo="Equipamentos com mais falhas" subtitulo={`OS corretivas · ${periodoLabel}`}>
           <BarrasHorizontais
             itens={topFalhas}
@@ -389,21 +374,6 @@ export function RelatoriosPage() {
                 <div>Disponibilidade {formatarPercentual(item.linha.disponibilidade)}</div>
               </>
             )}
-          />
-        </Painel>
-      </div>
-
-      <div className="ceny-stack-mobile" style={{ display: "grid", gridTemplateColumns: "minmax(0, 3fr) minmax(0, 2fr)", gap: "1rem" }}>
-        <Painel titulo="Custo por tipo de manutenção" subtitulo={`OS concluídas · ${periodoLabel}`}>
-          <BarrasHorizontais
-            itens={TIPOS_MANUTENCAO.filter((t) => gestao.custo[t.valor] > 0).map((t) => ({
-              chave: t.valor,
-              label: t.label,
-              valor: gestao.custo[t.valor],
-            }))}
-            cor={C.gray600}
-            formatar={formatarMoeda}
-            vazio="Nenhum custo registrado nas OS concluídas do período."
           />
         </Painel>
         <Painel titulo="Falhas por tipo de problema" subtitulo="Classificação da triagem por IA">
@@ -424,9 +394,9 @@ export function RelatoriosPage() {
       {/* Machine Learning */}
       <TituloSecao
         titulo="Análise preditiva"
-        descricao="Base de dados para os modelos de machine learning, a partir do histórico completo de OS."
+        descricao="Machine learning sobre o histórico completo de OS. O filtro de período não se aplica aqui."
       />
-      <RelatoriosML historico={historico} carregando={carregando} />
+      <RelatoriosML setor={setor} />
     </div>
   );
 }

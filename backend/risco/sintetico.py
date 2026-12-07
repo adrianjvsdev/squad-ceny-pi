@@ -76,9 +76,7 @@ class PerfilTipo:
     sensibilidade_preventiva: float  # quanto o risco sobe por ciclo de atraso
     periodicidade_dias: int
     horas_reparo: tuple
-    custo_reparo: tuple
     horas_preventiva: tuple
-    custo_preventiva: tuple
     chance_iot: float
     instrucoes: str
     falhas: tuple  # (título, tipo de problema, relatório da intervenção)
@@ -102,9 +100,7 @@ TIPOS = (
         sensibilidade_preventiva=1.0,
         periodicidade_dias=30,
         horas_reparo=(2, 10),
-        custo_reparo=(800, 6000),
         horas_preventiva=(1, 3),
-        custo_preventiva=(200, 600),
         chance_iot=0.8,
         instrucoes="Drenar condensado, trocar filtro de ar e conferir nível de óleo.",
         falhas=(
@@ -125,9 +121,7 @@ TIPOS = (
         sensibilidade_preventiva=1.0,
         periodicidade_dias=90,
         horas_reparo=(6, 24),
-        custo_reparo=(3000, 15000),
         horas_preventiva=(3, 6),
-        custo_preventiva=(800, 2000),
         chance_iot=0.8,
         instrucoes="Limpar queimador, testar válvulas de segurança e analisar a água.",
         falhas=(
@@ -154,9 +148,7 @@ TIPOS = (
         sensibilidade_preventiva=1.5,
         periodicidade_dias=45,
         horas_reparo=(2, 8),
-        custo_reparo=(500, 4000),
         horas_preventiva=(1, 2),
-        custo_preventiva=(150, 400),
         chance_iot=0.4,
         instrucoes="Lubrificar rolamentos, inspecionar selo mecânico e medir vibração.",
         falhas=(
@@ -183,9 +175,7 @@ TIPOS = (
         sensibilidade_preventiva=0.6,
         periodicidade_dias=30,
         horas_reparo=(1, 6),
-        custo_reparo=(300, 2500),
         horas_preventiva=(1, 2),
-        custo_preventiva=(100, 300),
         chance_iot=0.2,
         instrucoes="Conferir alinhamento e tensão da correia, lubrificar roletes.",
         falhas=(
@@ -213,9 +203,7 @@ TIPOS = (
         sensibilidade_preventiva=0.3,
         periodicidade_dias=90,
         horas_reparo=(2, 8),
-        custo_reparo=(400, 3500),
         horas_preventiva=(1, 2),
-        custo_preventiva=(150, 400),
         chance_iot=0.3,
         instrucoes="Medir isolação e corrente, limpar ventilação e reapertar bornes.",
         falhas=(
@@ -235,9 +223,7 @@ TIPOS = (
         sensibilidade_preventiva=0.6,
         periodicidade_dias=60,
         horas_reparo=(2, 12),
-        custo_reparo=(500, 5000),
         horas_preventiva=(2, 4),
-        custo_preventiva=(200, 700),
         chance_iot=0.0,
         instrucoes="Revisar sistema hidráulico, freios e bateria.",
         falhas=(
@@ -301,7 +287,6 @@ class OrdemSim:
     abertura: datetime
     inicio: datetime = None
     fim: datetime = None
-    custo: Decimal = None
     relatorio: str = None
     tipo_problema: str = None
     via_ia: bool = False
@@ -372,10 +357,6 @@ def _situacao(inicio, fim, agora):
     return Status.ABERTA, None, None
 
 
-def _custo(rng, faixa):
-    return Decimal(str(round(rng.uniform(*faixa), 2)))
-
-
 def _criar_equipamentos(rng, hoje):
     pesos = [d.peso for d in DISCIPLINAS.values()]
     equipamentos = []
@@ -398,6 +379,14 @@ def _criar_equipamentos(rng, hoje):
     return equipamentos
 
 
+def _manter_sequencia(rng):
+    """Sorteio descartado no lugar do antigo custo da OS (campo removido).
+
+    Sem ele, a mesma seed geraria outro histórico e os resultados
+    documentados do modelo (seed 42) deixariam de ser reproduzíveis."""
+    rng.random()
+
+
 def _registrar_anomalia(rng, mundo, idx, momento, severidade, agora):
     tipo, limite, sentido = rng.choice(SENSORES)
     desvio = rng.uniform(*DESVIO_POR_SEVERIDADE[severidade])
@@ -416,6 +405,8 @@ def _registrar_anomalia(rng, mundo, idx, momento, severidade, agora):
         inicio = abertura + timedelta(hours=rng.uniform(2, 24))
         fim = inicio + timedelta(hours=rng.uniform(1, 3))
         status, inicio, fim = _situacao(inicio, fim, agora)
+        if fim:
+            _manter_sequencia(rng)
         mundo.ordens.append(
             OrdemSim(
                 equip=idx,
@@ -432,7 +423,6 @@ def _registrar_anomalia(rng, mundo, idx, momento, severidade, agora):
                 abertura=abertura,
                 inicio=inicio,
                 fim=fim,
-                custo=_custo(rng, equipamento.perfil.custo_preventiva) if fim else None,
                 relatorio="Inspeção e ajuste após alerta do sensor." if fim else None,
                 tecnico_n=rng.randrange(3),
             )
@@ -501,7 +491,7 @@ def _registrar_falha(rng, mundo, idx, abertura, agora):
     fim = inicio + timedelta(hours=rng.uniform(*perfil.horas_reparo))
     ordem.status, ordem.inicio, ordem.fim = _situacao(inicio, fim, agora)
     if ordem.fim is not None:
-        ordem.custo = _custo(rng, perfil.custo_reparo)
+        _manter_sequencia(rng)
         ordem.relatorio = relatorio
 
     # Anomalias que antecedem a falha (sinal aprendível do IoT).
@@ -522,7 +512,7 @@ def _concluir_preventiva(rng, mundo, indice, dia, agora):
     fim = inicio + timedelta(hours=rng.uniform(*perfil.horas_preventiva))
     ordem.status, ordem.inicio, ordem.fim = _situacao(inicio, fim, agora)
     if ordem.fim is not None:
-        ordem.custo = _custo(rng, perfil.custo_preventiva)
+        _manter_sequencia(rng)
         ordem.relatorio = "Preventiva executada conforme o plano."
     return ordem.fim
 
@@ -722,7 +712,6 @@ def persistir(mundo):
                 prioridade=o.prioridade,
                 status=o.status,
                 tipo_manutencao=o.tipo,
-                custo=o.custo,
                 data_inicio=o.inicio,
                 data_fim=o.fim,
                 proxima_manutencao=proxima_da(o),

@@ -296,10 +296,22 @@ tbody tr:hover {
   container-type: inline-size;
 }
 
+.ceny-grid-3,
 .ceny-grid-4,
 .ceny-grid-cards {
   display: grid;
   gap: 1rem;
+}
+
+/* 3 cartões: 3 → 1 (no 2×2 sobraria um sozinho). */
+.ceny-grid-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+@container (max-width: 640px) {
+  .ceny-grid-3 {
+    grid-template-columns: 1fr;
+  }
 }
 
 .ceny-grid-4 {
