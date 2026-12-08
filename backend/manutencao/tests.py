@@ -107,7 +107,7 @@ class PlanoManutencaoViewSetTests(BaseTestCase):
                 # agendamento (aba Preventivas)
                 "ativo", "dias_antecedencia", "prioridade", "tecnico_sugerido",
                 "tecnico_nome", "duracao_estimada_horas", "instrucoes",
-                "id_os_em_aberto", "situacao",
+                "id_os_em_aberto", "numero_os_em_aberto", "situacao",
             },
         )
         self.assertEqual(resp.data["equipamento_tag"], self.c.equipamento.tag)
@@ -476,7 +476,9 @@ class ServicosOSTests(BaseTestCase):
         )
         n = notificacoes.first()
         self.assertEqual(n.tipo, Notificacao.Tipo.OS_ABERTA)
-        self.assertEqual(n.titulo, f"OS #{ordem.id_os} aguardando aprovação")
+        self.assertEqual(
+            n.titulo, f"OS #{ordem.numero_os} aguardando aprovação"
+        )
         self.assertEqual(
             n.mensagem, f"Gerada automaticamente pelo sistema: {ordem.titulo}"
         )

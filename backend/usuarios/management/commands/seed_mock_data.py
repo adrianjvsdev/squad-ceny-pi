@@ -521,7 +521,7 @@ class Command(BaseCommand):
             id_os=ordem,
             tipo=Notificacao.Tipo.OS_ABERTA,
             canal=Notificacao.Canal.PUSH,
-            titulo=f"OS #{ordem.id_os} aguardando aprovacao",
+            titulo=f"OS #{ordem.numero_os or ordem.id_os} aguardando aprovacao",
             defaults={
                 "mensagem": f"{operador.nome} abriu uma OS: {ordem.titulo}",
             },

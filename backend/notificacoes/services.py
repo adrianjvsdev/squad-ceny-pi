@@ -63,7 +63,7 @@ class NotificacaoService:
                 admin,
                 ordem,
                 Notificacao.Tipo.OS_ABERTA,
-                f"OS #{ordem.id_os} aguardando aprovação",
+                f"OS #{ordem.numero_os or ordem.id_os} aguardando aprovação",
                 f"{solicitante.nome} abriu uma OS: {ordem.titulo}",
             )
             for admin in admins
@@ -83,7 +83,7 @@ class NotificacaoService:
                 admin,
                 ordem,
                 Notificacao.Tipo.OS_ABERTA,
-                f"OS #{ordem.id_os} aguardando aprovação",
+                f"OS #{ordem.numero_os or ordem.id_os} aguardando aprovação",
                 f"Gerada automaticamente pelo sistema: {ordem.titulo}",
             )
             for admin in NotificacaoService._gestao_ativa(
@@ -153,7 +153,7 @@ class NotificacaoService:
                 ordem.solicitante,
                 ordem,
                 Notificacao.Tipo.OS_ATUALIZADA,
-                f"OS #{ordem.id_os} aprovada",
+                f"OS #{ordem.numero_os or ordem.id_os} aprovada",
                 mensagem,
             )
 
@@ -162,7 +162,7 @@ class NotificacaoService:
                 tecnico_vinculo.id_usuario,
                 ordem,
                 Notificacao.Tipo.OS_ATUALIZADA,
-                f"Nova OS #{ordem.id_os} atribuida",
+                f"Nova OS #{ordem.numero_os or ordem.id_os} atribuida",
                 f"Prioridade {ordem.prioridade}. {ordem.titulo}",
             )
 
@@ -174,7 +174,7 @@ class NotificacaoService:
                 ordem.solicitante,
                 ordem,
                 Notificacao.Tipo.OS_ATUALIZADA,
-                f"OS #{ordem.id_os} rejeitada",
+                f"OS #{ordem.numero_os or ordem.id_os} rejeitada",
                 "Sua ordem de servico foi rejeitada.",
             )
 
@@ -186,7 +186,7 @@ class NotificacaoService:
                 ordem.solicitante,
                 ordem,
                 Notificacao.Tipo.OS_ATUALIZADA,
-                f"OS #{ordem.id_os} reaberta",
+                f"OS #{ordem.numero_os or ordem.id_os} reaberta",
                 "Sua ordem de servico foi reaberta.",
             )
 
@@ -198,6 +198,6 @@ class NotificacaoService:
                 ordem.solicitante,
                 ordem,
                 Notificacao.Tipo.OS_CONCLUIDA,
-                f"OS #{ordem.id_os} concluida",
+                f"OS #{ordem.numero_os or ordem.id_os} concluida",
                 "Sua ordem de servico foi concluida pelo tecnico.",
             )

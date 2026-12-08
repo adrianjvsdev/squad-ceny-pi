@@ -24,6 +24,7 @@ class PlanoManutencaoQuerySet(models.QuerySet):
         ).order_by("data_abertura")
         return self.annotate(
             id_os_em_aberto=models.Subquery(em_aberto.values("id_os")[:1]),
+            numero_os_em_aberto=models.Subquery(em_aberto.values("numero_os")[:1]),
             data_os_em_aberto=models.Subquery(
                 em_aberto.values("execucao_plano__data_prevista")[:1]
             ),

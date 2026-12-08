@@ -2,9 +2,22 @@ from django.db import models
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
+from django.db import transaction
 from django.db.models import Q
 from equipamentos.models import Equipamento
+from empresas.models import Empresa
 from usuarios.models import Usuario
+
+
+class SequenciaOS(models.Model):
+    id_empresa = models.OneToOneField(
+        Empresa,
+        on_delete=models.CASCADE,
+        primary_key=True,
+        related_name="sequencia_os",
+        db_column="id_empresa",
+    )
+    ultimo_numero = models.PositiveIntegerField(default=0)
 
 
 class OrdemServicoQuerySet(models.QuerySet):
@@ -56,6 +69,7 @@ class OrdemServico(models.Model):
         CORRETIVA = "corretiva", "Corretiva"
 
     id_os = models.AutoField(primary_key=True)
+    numero_os = models.PositiveIntegerField(null=True, blank=True, editable=False)
     titulo = models.CharField(max_length=300)
     descricao = models.TextField(blank=True, null=True)
     prioridade = models.CharField(
@@ -85,6 +99,14 @@ class OrdemServico(models.Model):
         null=True,
         related_name="ordens_solicitadas",
         db_column="id_solicitante",
+    )
+    id_empresa = models.ForeignKey(
+        Empresa,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="ordens_servico",
+        db_column="id_empresa",
     )
     tecnico = models.ForeignKey(
         'usuarios.UsuarioSetor',
@@ -116,9 +138,63 @@ class OrdemServico(models.Model):
     class Meta:
         db_table = "ordens_servico"
         ordering = ["-data_abertura"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["id_empresa", "numero_os"],
+                name="os_numero_unico_por_empresa",
+            ),
+        ]
 
     def __str__(self):
-        return f"OS#{self.id_os} - {self.titulo}"
+        return f"OS#{self.numero_os or self.id_os} - {self.titulo}"
+
+    def _empresa_id_para_numero(self):
+        if self.id_empresa_id is not None:
+            return self.id_empresa_id
+
+        if self.id_equipamento_id is not None:
+            empresa_id = self.id_equipamento.empresa_id
+            if empresa_id is not None:
+                return empresa_id
+
+        if self.solicitante_id is not None:
+            empresa_id = self.solicitante.id_empresa_id
+            if empresa_id is not None:
+                return empresa_id
+
+        if self.plano_origem_id is not None:
+            empresa_id = self.plano_origem.id_equipamento.empresa_id
+            if empresa_id is not None:
+                return empresa_id
+
+        if self.tecnico_id is not None:
+            return self.tecnico.id_setor.id_empresa_id
+
+        return None
+
+    def save(self, *args, **kwargs):
+        if not self._state.adding:
+            return super().save(*args, **kwargs)
+
+        empresa_id = self._empresa_id_para_numero()
+        if empresa_id is None:
+            return super().save(*args, **kwargs)
+
+        with transaction.atomic():
+            sequencia, _ = SequenciaOS.objects.get_or_create(id_empresa_id=empresa_id)
+            sequencia = SequenciaOS.objects.select_for_update().get(
+                id_empresa_id=empresa_id
+            )
+            if self.numero_os is None:
+                sequencia.ultimo_numero += 1
+                self.numero_os = sequencia.ultimo_numero
+            else:
+                sequencia.ultimo_numero = max(
+                    sequencia.ultimo_numero, self.numero_os
+                )
+            sequencia.save(update_fields=["ultimo_numero"])
+            self.id_empresa_id = empresa_id
+            return super().save(*args, **kwargs)
 
     @property
     def requer_aprovacao_admin(self) -> bool:

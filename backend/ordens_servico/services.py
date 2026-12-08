@@ -10,6 +10,7 @@ from django.utils import timezone
 from django.utils.dateparse import parse_date
 
 from equipamentos.models import Equipamento
+from manutencao.models import PlanoManutencao
 from notificacoes.services import NotificacaoService
 from usuarios import escopo
 from usuarios.models import Usuario
@@ -108,11 +109,25 @@ class OrdemServicoService:
 
     @staticmethod
     def proxima_pelo_plano(ordem):
-        """Proxima manutencao definida pelo plano que gerou a OS, ou None se
-        a OS nao veio de um plano ativo (ai o tecnico informa a data)."""
+        """Retorna a proxima execucao do plano que originou a OS, se ativo."""
         if ordem.plano_origem_id is None or not ordem.plano_origem.ativo:
             return None
         return ordem.plano_origem.proxima_execucao
+
+    @staticmethod
+    def proxima_ativa_do_equipamento(ordem):
+        """Retorna a execucao mais cedo entre os planos ativos do equipamento."""
+        if ordem.id_equipamento_id is None:
+            return None
+        return (
+            PlanoManutencao.objects.filter(
+                id_equipamento_id=ordem.id_equipamento_id,
+                ativo=True,
+            )
+            .order_by("proxima_execucao")
+            .values_list("proxima_execucao", flat=True)
+            .first()
+        )
 
     @staticmethod
     @transaction.atomic
@@ -121,18 +136,19 @@ class OrdemServicoService:
     ):
         """Conclui uma OS em andamento e registra o relatorio opcional.
 
-        Em OS de plano ativo a proxima manutencao vem do calendario do plano
-        e a data enviada e ignorada (na tela o campo e so informativo).
+        A proxima manutencao vem do plano ativo mais proximo do equipamento,
+        quando houver. Sem plano ativo, a OS pode ser concluida sem agendar
+        outra manutencao.
         Com pre-diagnostico, o tecnico pode informar qual hipotese se
         confirmou (opcional); e conferido antes de concluir."""
         if ordem.status != OrdemServico.Status.EM_ANDAMENTO:
             raise ValueError("Apenas OS em andamento podem ser concluidas.")
         confirmacao = validar_causa_confirmada(ordem, causa_confirmada, causa_real)
 
-        proxima_do_plano = OrdemServicoService.proxima_pelo_plano(ordem)
+        proxima_do_plano = OrdemServicoService.proxima_ativa_do_equipamento(ordem)
         if proxima_do_plano is not None:
             proxima_manutencao = proxima_do_plano
-        else:
+        elif proxima_manutencao is not None:
             proxima_manutencao = OrdemServicoService._normalizar_proxima_manutencao(
                 proxima_manutencao
             )

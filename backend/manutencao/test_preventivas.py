@@ -252,7 +252,7 @@ class AcoesPlanoTests(BaseTestCase):
     def test_executar_agora_com_os_em_aberto_e_recusado_sem_alterar_nada(self):
         aberta = criar_os_do_plano(self.plano)
         with self.assertRaisesMessage(
-            ValueError, f"Já existe uma OS deste plano em aberto (OS #{aberta.id_os})."
+            ValueError, f"Já existe uma OS deste plano em aberto (OS #{aberta.numero_os})."
         ):
             executar_agora(self.plano, HOJE)
         self.assertEqual(OrdemServico.objects.count(), 1)

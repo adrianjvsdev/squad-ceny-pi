@@ -371,9 +371,15 @@ def montar_contexto(setor) -> tuple[dict, dict, dict]:
         "anomalias_iot": sum(a["quantidade"] for a in anomalias),
         "iot_simulado": iot_simulado,
     }
+    ids_os = {o["id_os"] for o in vigentes} | {
+        o["id_os"] for o in corretivas_recentes
+    }
     referencias = {
         "tags": {equipamento.tag for equipamento in equipamentos},
-        "ids_os": {o["id_os"] for o in vigentes} | {o["id_os"] for o in corretivas_recentes},
+        "ids_os": ids_os,
+        "numeros_os_por_id": dict(
+            ordens_do_setor.filter(id_os__in=ids_os).values_list("id_os", "numero_os")
+        ),
     }
     return dados, usado, referencias
 
@@ -381,7 +387,12 @@ def montar_contexto(setor) -> tuple[dict, dict, dict]:
 # ─── Validacao da resposta ───────────────────────────────────────────────────
 
 
-def validar_resposta(dados: dict, tags: set[str], ids_os: set[int]) -> dict:
+def validar_resposta(
+    dados: dict,
+    tags: set[str],
+    ids_os: set[int],
+    numeros_os_por_id: dict[int, int],
+) -> dict:
     """Estrategia de validacao do diagnostico do setor (ver
     triagem_ia.ValidadorResposta).
 
@@ -409,13 +420,17 @@ def validar_resposta(dados: dict, tags: set[str], ids_os: set[int]) -> dict:
             raise RespostaIAInvalida("problema sem titulo ou descricao")
         if bruto.get("gravidade") not in GRAVIDADES:
             raise RespostaIAInvalida("gravidade fora do enum")
+        ordens = _referencias(bruto.get("ordens"), ids_os, int)
         problemas.append(
             {
                 "titulo": titulo,
                 "descricao": descricao,
                 "gravidade": bruto["gravidade"],
                 "equipamentos": _referencias(bruto.get("equipamentos"), tags, str),
-                "ordens": _referencias(bruto.get("ordens"), ids_os, int),
+                "ordens": ordens,
+                "ordens_numero": [
+                    numeros_os_por_id.get(id_os) or id_os for id_os in ordens
+                ],
             }
         )
 

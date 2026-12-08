@@ -104,7 +104,7 @@ export function PlanosPreventivas({ planos, hoje, isAdmin, processandoId, acoes 
                   <Badge color={situacao.cor}>{situacao.label}</Badge>
                   {plano.id_os_em_aberto && (
                     <div style={{ color: C.gray500, fontSize: "0.72rem", marginTop: 4 }}>
-                      OS #{plano.id_os_em_aberto}
+                      OS #{plano.numero_os_em_aberto ?? plano.id_os_em_aberto}
                     </div>
                   )}
                 </td>
@@ -123,7 +123,7 @@ export function PlanosPreventivas({ planos, hoje, isAdmin, processandoId, acoes 
                           icone="zap"
                           rotulo={
                             plano.id_os_em_aberto
-                              ? `Já existe a OS #${plano.id_os_em_aberto} em aberto`
+                              ? `Já existe a OS #${plano.numero_os_em_aberto ?? plano.id_os_em_aberto} em aberto`
                               : "Gerar a OS agora"
                           }
                           onClick={() => acoes.executar(plano)}

@@ -26,16 +26,17 @@ function DataItem({ valor }) {
 }
 
 function detalheStatus(item, hoje) {
+  const numeroOs = item.numero_os ?? item.id_os;
   if (item.status === "atrasada") {
     const prazo = descreverPrazo(diasAte(item.data_prevista, hoje));
-    return item.id_os ? `OS #${item.id_os} em aberto · venceu ${prazo}` : `Venceu ${prazo} · OS ainda não gerada`;
+    return item.id_os ? `OS #${numeroOs} em aberto · venceu ${prazo}` : `Venceu ${prazo} · OS ainda não gerada`;
   }
-  if (item.status === "gerada") return `OS #${item.id_os} aguardando execução`;
+  if (item.status === "gerada") return `OS #${numeroOs} aguardando execução`;
   if (item.status === "concluida") {
-    return `OS #${item.id_os} concluída ${item.no_prazo ? "no prazo" : "fora do prazo"}`;
+    return `OS #${numeroOs} concluída ${item.no_prazo ? "no prazo" : "fora do prazo"}`;
   }
   if (item.status === "pulada") return `Pulada: ${MOTIVOS[item.motivo] ?? "sem OS"}`;
-  if (item.status === "cancelada") return item.id_os ? `OS #${item.id_os} cancelada` : "OS excluída";
+  if (item.status === "cancelada") return item.id_os ? `OS #${numeroOs} cancelada` : "OS excluída";
   return `Prevista para ${descreverPrazo(diasAte(item.data_prevista, hoje))}`;
 }
 

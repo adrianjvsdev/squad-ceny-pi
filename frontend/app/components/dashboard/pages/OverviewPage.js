@@ -148,9 +148,10 @@ export function OverviewPage() {
     () =>
       ordens.slice(0, 4).map((ordem) => {
         const progresso = getProgresso(ordem.status, ordem.data_inicio);
+        const numeroOs = ordem.numero_os ?? ordem.id_os;
 
         return {
-          id: `OS-${String(ordem.id_os).padStart(3, "0")}`,
+          id: `OS-${String(numeroOs).padStart(3, "0")}`,
           equip: ordem.equipamento_nome ?? ordem.equipamento_tag ?? "Sem equipamento",
           tech: ordem.tecnico_nome ?? "Não atribuído",
           status: getStatusLabel(ordem.status, ordem.data_inicio),

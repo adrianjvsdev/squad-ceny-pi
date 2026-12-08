@@ -106,6 +106,7 @@ class DiagnosticoCausaSerializer(serializers.ModelSerializer):
 
 
 class OrdemServicoSerializer(serializers.ModelSerializer):
+    numero_os = serializers.IntegerField(read_only=True, allow_null=True)
     solicitante_nome = serializers.CharField(source="solicitante.nome", read_only=True)
     solicitante_perfil = serializers.CharField(source="solicitante.perfil", read_only=True)
     tecnico_nome = serializers.CharField(source="tecnico.id_usuario.nome", read_only=True)
@@ -127,6 +128,7 @@ class OrdemServicoSerializer(serializers.ModelSerializer):
         model = OrdemServico
         fields = [
             "id_os",
+            "numero_os",
             "titulo",
             "descricao",
             "prioridade",
@@ -157,6 +159,7 @@ class OrdemServicoSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = [
             "id_os",
+            "numero_os",
             "data_abertura",
             "data_inicio",
             "data_fim",

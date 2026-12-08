@@ -180,8 +180,8 @@ export function DiagnosticoSetorModal({ setor, onClose }) {
                             {problema.equipamentos.map((tag) => (
                               <Badge key={tag} color="blue">{tag}</Badge>
                             ))}
-                            {problema.ordens.map((id) => (
-                              <Badge key={id} color="gray">OS #{id}</Badge>
+                            {(problema.ordens_numero ?? problema.ordens).map((numero) => (
+                              <Badge key={numero} color="gray">OS #{numero}</Badge>
                             ))}
                           </div>
                         )}

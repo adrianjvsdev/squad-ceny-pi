@@ -138,7 +138,7 @@ function formatEquipment(equipamento) {
 function formatOrder(ordem) {
   return {
     id: key(ordem.id_os) ?? `${ordem.titulo}-${ordem.data_abertura}`,
-    title: ordem.titulo || `OS #${ordem.id_os}`,
+    title: ordem.titulo || `OS #${ordem.numero_os ?? ordem.id_os}`,
     priority: ordem.prioridade || "baixa",
     status: ordem.status,
   };

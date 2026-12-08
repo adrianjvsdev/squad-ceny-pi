@@ -138,8 +138,9 @@ class PlanoManutencaoViewSet(viewsets.ModelViewSet):
             return self._bad_request(erro)
         return Response(
             {
-                "detail": f"OS #{ordem.id_os} gerada e aguardando aprovação.",
+                "detail": f"OS #{ordem.numero_os or ordem.id_os} gerada e aguardando aprovação.",
                 "id_os": ordem.id_os,
+                "numero_os": ordem.numero_os,
                 "plano": self._plano_atualizado(plano),
             }
         )

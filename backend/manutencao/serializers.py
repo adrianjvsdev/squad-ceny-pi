@@ -29,6 +29,7 @@ class PlanoManutencaoSerializer(serializers.ModelSerializer):
     )
     tecnico_nome = serializers.SerializerMethodField()
     id_os_em_aberto = serializers.SerializerMethodField()
+    numero_os_em_aberto = serializers.SerializerMethodField()
     situacao = serializers.SerializerMethodField()
 
     class Meta:
@@ -53,6 +54,7 @@ class PlanoManutencaoSerializer(serializers.ModelSerializer):
             "duracao_estimada_horas",
             "instrucoes",
             "id_os_em_aberto",
+            "numero_os_em_aberto",
             "situacao",
         ]
         # ativo muda pelas acoes pausar/retomar, que tambem ajustam o calendario.
@@ -68,17 +70,22 @@ class PlanoManutencaoSerializer(serializers.ModelSerializer):
         """(id, data prevista) da OS do plano em aberto. Vem anotado pelo
         queryset da view (com_situacao); depois de criar/editar, busca."""
         if not hasattr(obj, "id_os_em_aberto"):
-            anotado = (
-                PlanoManutencao.objects.com_situacao()
-                .values("id_os_em_aberto", "data_os_em_aberto")
-                .get(pk=obj.pk)
-            )
+            anotado = PlanoManutencao.objects.com_situacao().values(
+                "id_os_em_aberto",
+                "numero_os_em_aberto",
+                "data_os_em_aberto",
+            ).get(pk=obj.pk)
             obj.id_os_em_aberto = anotado["id_os_em_aberto"]
+            obj.numero_os_em_aberto = anotado["numero_os_em_aberto"]
             obj.data_os_em_aberto = anotado["data_os_em_aberto"]
         return obj.id_os_em_aberto, obj.data_os_em_aberto
 
     def get_id_os_em_aberto(self, obj):
         return self._os_em_aberto(obj)[0]
+
+    def get_numero_os_em_aberto(self, obj):
+        self._os_em_aberto(obj)
+        return obj.numero_os_em_aberto
 
     def get_situacao(self, obj):
         """pausado | equipamento_inativo | atrasado | os_em_aberto |
@@ -181,6 +188,7 @@ class PlanoManutencaoSerializer(serializers.ModelSerializer):
 
 
 class ExecucaoPlanoSerializer(serializers.ModelSerializer):
+    numero_os = serializers.SerializerMethodField()
     motivo_display = serializers.CharField(source="get_motivo_display", read_only=True)
     os_status = serializers.SerializerMethodField()
     os_concluida_em = serializers.SerializerMethodField()
@@ -197,6 +205,7 @@ class ExecucaoPlanoSerializer(serializers.ModelSerializer):
             "motivo",
             "motivo_display",
             "id_os",
+            "numero_os",
             "os_status",
             "os_concluida_em",
             "no_prazo",
@@ -205,6 +214,9 @@ class ExecucaoPlanoSerializer(serializers.ModelSerializer):
 
     def get_os_status(self, obj):
         return obj.id_os.status if obj.id_os_id is not None else None
+
+    def get_numero_os(self, obj):
+        return obj.id_os.numero_os if obj.id_os_id is not None else None
 
     def get_os_concluida_em(self, obj):
         if obj.id_os_id is None or obj.id_os.data_fim is None:

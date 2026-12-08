@@ -56,7 +56,11 @@ function Conteudo({ plano, onClose, onEditar }) {
     <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
       <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
         <Badge color={situacao.cor}>{situacao.label}</Badge>
-        {plano.id_os_em_aberto && <Badge color="blue">OS #{plano.id_os_em_aberto} em aberto</Badge>}
+        {plano.id_os_em_aberto && (
+          <Badge color="blue">
+            OS #{plano.numero_os_em_aberto ?? plano.id_os_em_aberto} em aberto
+          </Badge>
+        )}
       </div>
 
       <div style={{ fontSize: "0.9rem", color: C.gray800, fontWeight: 600 }}>{plano.descricao}</div>
@@ -144,7 +148,9 @@ function LinhaExecucao({ execucao: ex }) {
       }}
     >
       <span style={{ width: 78, color: C.gray700, fontWeight: 600 }}>{formatarData(ex.data_prevista)}</span>
-      <span style={{ width: 60, color: C.gray500 }}>{ex.id_os ? `OS #${ex.id_os}` : "—"}</span>
+      <span style={{ width: 60, color: C.gray500 }}>
+        {ex.id_os ? `OS #${ex.numero_os ?? ex.id_os}` : "—"}
+      </span>
       <span style={{ flex: 1 }}>
         <Badge color={resultado.cor}>{resultado.texto}</Badge>
       </span>

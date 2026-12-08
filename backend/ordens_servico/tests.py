@@ -21,7 +21,7 @@ from usuarios.models import Usuario, UsuarioSetor
 URL = "/api/ordens-servico/"
 
 CAMPOS_OS = {
-    "id_os", "titulo", "descricao", "prioridade", "status", "tipo_manutencao",
+    "id_os", "numero_os", "titulo", "descricao", "prioridade", "status", "tipo_manutencao",
     "data_abertura", "data_inicio", "data_fim", "proxima_manutencao",
     "relatorio_intervencao", "timestamp_retorno_operacao", "solicitante",
     "solicitante_nome", "solicitante_perfil", "tecnico", "tecnico_usuario_id",
@@ -253,7 +253,7 @@ class CriacaoTests(OSBase):
         for n in notifs:
             self.assertEqual(n.tipo, Notificacao.Tipo.OS_ABERTA)
             self.assertEqual(n.canal, Notificacao.Canal.PUSH)
-            self.assertEqual(n.titulo, f"OS #{ordem.pk} aguardando aprovação")
+            self.assertEqual(n.titulo, f"OS #{ordem.numero_os} aguardando aprovação")
             self.assertEqual(
                 n.mensagem, f"{self.c.operador.nome} abriu uma OS: Vazamento"
             )
@@ -300,6 +300,22 @@ class CriacaoTests(OSBase):
     def test_campos_somente_leitura_sao_ignorados(self):
         resp = self._criar(self.c.operador, data_inicio="2020-01-01T00:00:00Z")
         self.assertIsNone(resp.data["data_inicio"])
+
+    def test_numero_os_incrementa_por_empresa_sem_alterar_id_os_global(self):
+        primeira_empresa = self.os()
+        outra_empresa = self.os(
+            id_equipamento=self.outra.equipamento,
+            solicitante=self.outra.operador,
+        )
+        segunda_mesma_empresa = self.os()
+
+        self.assertEqual(primeira_empresa.numero_os, 1)
+        self.assertEqual(outra_empresa.numero_os, 1)
+        self.assertEqual(segunda_mesma_empresa.numero_os, 2)
+        self.assertEqual(
+            len({primeira_empresa.id_os, outra_empresa.id_os, segunda_mesma_empresa.id_os}),
+            3,
+        )
 
 
 class EscopoEmpresaNaEscritaTests(OSBase):
@@ -417,7 +433,7 @@ class AprovarTests(OSBase):
         n = notifs.get()
         self.assertEqual(n.id_usuario, self.c.operador)
         self.assertEqual(n.tipo, Notificacao.Tipo.OS_ATUALIZADA)
-        self.assertEqual(n.titulo, f"OS #{ordem.pk} aprovada")
+        self.assertEqual(n.titulo, f"OS #{ordem.numero_os} aprovada")
         self.assertEqual(
             n.mensagem, "Sua ordem de servico foi aprovada."
         )
@@ -440,7 +456,7 @@ class AprovarTests(OSBase):
             f"{self.c.tecnico.nome}.",
         )
         tecnico_n = self.notificacoes(ordem).get(id_usuario=self.c.tecnico)
-        self.assertEqual(tecnico_n.titulo, f"Nova OS #{ordem.pk} atribuida")
+        self.assertEqual(tecnico_n.titulo, f"Nova OS #{ordem.numero_os} atribuida")
         self.assertEqual(tecnico_n.mensagem, f"Prioridade alta. {ordem.titulo}")
         self.assertEqual(tecnico_n.tipo, Notificacao.Tipo.OS_ATUALIZADA)
 
@@ -557,7 +573,7 @@ class RejeitarTests(OSBase):
         n = self.notificacoes(ordem).get()
         self.assertEqual(n.id_usuario, self.c.operador)
         self.assertEqual(n.tipo, Notificacao.Tipo.OS_ATUALIZADA)
-        self.assertEqual(n.titulo, f"OS #{ordem.pk} rejeitada")
+        self.assertEqual(n.titulo, f"OS #{ordem.numero_os} rejeitada")
         self.assertEqual(
             n.mensagem, "Sua ordem de servico foi rejeitada."
         )
@@ -616,7 +632,7 @@ class ReabrirTests(OSBase):
 
         n = self.notificacoes(ordem).get()
         self.assertEqual(n.id_usuario, self.c.operador)
-        self.assertEqual(n.titulo, f"OS #{ordem.pk} reaberta")
+        self.assertEqual(n.titulo, f"OS #{ordem.numero_os} reaberta")
         self.assertEqual(
             n.mensagem, "Sua ordem de servico foi reaberta."
         )
@@ -731,7 +747,7 @@ class ConcluirTests(OSBase):
         n = self.notificacoes(ordem).get()
         self.assertEqual(n.id_usuario, self.c.operador)
         self.assertEqual(n.tipo, Notificacao.Tipo.OS_CONCLUIDA)
-        self.assertEqual(n.titulo, f"OS #{ordem.pk} concluida")
+        self.assertEqual(n.titulo, f"OS #{ordem.numero_os} concluida")
         self.assertEqual(
             n.mensagem, "Sua ordem de servico foi concluida pelo tecnico."
         )
@@ -756,7 +772,6 @@ class ConcluirTests(OSBase):
 
     def test_erros_de_proxima_manutencao_400(self):
         casos = (
-            ({}, "Informe a data da proxima manutencao."),
             ({"proxima_manutencao": ""}, "Informe a data da proxima manutencao."),
             ({"proxima_manutencao": "texto"}, "Data da proxima manutencao invalida."),
             (
@@ -832,16 +847,12 @@ class ConcluirTests(OSBase):
             self.c.equipamento.refresh_from_db()
             self.assertEqual(self.c.equipamento.proxima_manutencao.isoformat(), futuro(12))
 
-    def test_os_de_plano_pausado_exige_a_data_como_sem_plano(self):
+    def test_os_de_plano_pausado_conclui_sem_data_quando_nao_ha_plano_ativo(self):
         plano = self.criar_plano(ativo=False)
         ordem = self.em_andamento(plano_origem=plano)
         resp = self.patch(self.c.tecnico, ordem, "concluir", {})
-        self.assertEqual(resp.status_code, 400)
-        self.assertEqual(resp.data, {"detail": "Informe a data da proxima manutencao."})
-
-        resp = self.patch(self.c.tecnico, ordem, "concluir", {"proxima_manutencao": futuro(7)})
         self.assertEqual(resp.status_code, 200)
-        self.assertEqual(resp.data["proxima_manutencao"], futuro(7))
+        self.assertIsNone(resp.data["proxima_manutencao"])
 
     def test_conclui_os_sem_plano_origem_nao_toca_em_nenhum_plano(self):
         ordem = self.em_andamento()
@@ -850,6 +861,25 @@ class ConcluirTests(OSBase):
         )
         self.assertEqual(resp.status_code, 200)
         self.assertFalse(PlanoManutencao.objects.exists())
+
+    def test_os_sem_plano_origem_usa_a_proxima_data_de_plano_ativo_do_equipamento(self):
+        mais_tarde = self.criar_plano(
+            proxima_execucao=timezone.localdate() + timedelta(days=30)
+        )
+        mais_cedo = self.criar_plano(
+            proxima_execucao=timezone.localdate() + timedelta(days=12)
+        )
+        ordem = self.em_andamento()
+
+        resp = self.patch(self.c.tecnico, ordem, "concluir", {})
+
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(
+            resp.data["proxima_manutencao"], mais_cedo.proxima_execucao.isoformat()
+        )
+        self.assertNotEqual(
+            resp.data["proxima_manutencao"], mais_tarde.proxima_execucao.isoformat()
+        )
 
     def test_conclui_volta_equipamento_para_ativo_quando_nao_ha_outra_os_ativa(self):
         Equipamento.objects.filter(pk=self.c.equipamento.pk).update(status="em_manutencao")
@@ -952,4 +982,4 @@ class ModeloTests(OSBase):
 
     def test_str(self):
         ordem = self.os()
-        self.assertEqual(str(ordem), f"OS#{ordem.pk} - Falha na esteira")
+        self.assertEqual(str(ordem), f"OS#{ordem.numero_os} - Falha na esteira")

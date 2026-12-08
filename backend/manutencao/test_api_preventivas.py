@@ -256,7 +256,11 @@ class AcoesTests(PlanoApiBase):
         self.assertEqual(resp.status_code, 200)
         ordem = OrdemServico.objects.get()
         self.assertEqual(resp.data["id_os"], ordem.id_os)
-        self.assertEqual(resp.data["detail"], f"OS #{ordem.id_os} gerada e aguardando aprovação.")
+        self.assertEqual(resp.data["numero_os"], ordem.numero_os)
+        self.assertEqual(
+            resp.data["detail"],
+            f"OS #{ordem.numero_os} gerada e aguardando aprovação.",
+        )
         self.assertEqual(resp.data["plano"]["proxima_execucao"], hoje(40).isoformat())
         self.assertEqual(resp.data["plano"]["situacao"], "os_em_aberto")
 
@@ -264,7 +268,12 @@ class AcoesTests(PlanoApiBase):
         resp = self.acao(self.plano, "executar-agora")
         self.assertEqual(resp.status_code, 400)
         self.assertEqual(
-            resp.data, {"detail": f"Já existe uma OS deste plano em aberto (OS #{ordem.id_os})."}
+            resp.data,
+            {
+                "detail": (
+                    f"Já existe uma OS deste plano em aberto (OS #{ordem.numero_os})."
+                )
+            },
         )
 
     def test_pular_proxima(self):
@@ -294,6 +303,7 @@ class ExecucoesTests(PlanoApiBase):
         self.assertEqual(resp.status_code, 200)
         recente, antiga = resp.data
         self.assertEqual(recente["id_os"], ordem.id_os)
+        self.assertEqual(recente["numero_os"], ordem.numero_os)
         self.assertEqual(recente["os_status"], "concluida")
         self.assertEqual(recente["os_concluida_em"], hoje(0).isoformat())
         self.assertTrue(recente["no_prazo"])

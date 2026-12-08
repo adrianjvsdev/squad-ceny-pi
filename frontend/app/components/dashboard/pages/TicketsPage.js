@@ -54,12 +54,6 @@ function formatDate(dt) {
   return formatarData(dt);
 }
 
-function todayInputValue() {
-  const date = new Date();
-  date.setMinutes(date.getMinutes() - date.getTimezoneOffset());
-  return date.toISOString().slice(0, 10);
-}
-
 function parseApiError(error, fallback) {
   const detail = error?.response?.data;
   if (detail && typeof detail === "object") {
@@ -96,7 +90,6 @@ export function TicketsPage({ userType, profile }) {
   const [tecnicosDisponiveis, setTecnicosDisponiveis] = useState([]);
   const [tecnicoSelecionado, setTecnicoSelecionado] = useState("");
   const [relatorioConclusao, setRelatorioConclusao] = useState("");
-  const [proximaManutencao, setProximaManutencao] = useState("");
   // Conclusão com pré-diagnóstico: hipótese confirmada ("hipotese_N" | "outra").
   const [causaConfirmada, setCausaConfirmada] = useState("");
   const [causaReal, setCausaReal] = useState("");
@@ -123,9 +116,10 @@ export function TicketsPage({ userType, profile }) {
       tickets.map((ticket) => {
         const equipamento = equipamentosPorId.get(String(ticket.id_equipamento));
         const atendimentoIniciado = Boolean(ticket.data_inicio);
+        const numeroOs = ticket.numero_os ?? ticket.id_os;
 
         return {
-          id: `OS-${String(ticket.id_os).padStart(3, "0")}`,
+          id: `OS-${String(numeroOs).padStart(3, "0")}`,
           id_os: ticket.id_os,
           equip: ticket.equipamento_nome ?? "Sem equipamento",
           setor: equipamento?.setor_nome ?? "—",
@@ -452,12 +446,6 @@ export function TicketsPage({ userType, profile }) {
     if (!selected?.id_os) return;
     setErroAprovacao(null);
 
-    // Em OS de plano ativo a data vem do plano (o backend ignora a enviada).
-    const dataDoPlano = selected.planoProximaExecucao;
-    if (!dataDoPlano && !proximaManutencao) {
-      setErroAprovacao("Informe a data da proxima manutencao.");
-      return;
-    }
     if (causaConfirmada === "outra" && !causaReal.trim()) {
       setErroAprovacao("Descreva a causa encontrada.");
       return;
@@ -465,7 +453,7 @@ export function TicketsPage({ userType, profile }) {
 
     setProcessandoConclusao(true);
     try {
-      const payload = dataDoPlano ? {} : { proxima_manutencao: proximaManutencao };
+      const payload = {};
       const relatorio = relatorioConclusao.trim();
       if (relatorio) payload.relatorio_intervencao = relatorio;
       if (causaConfirmada) {
@@ -476,7 +464,6 @@ export function TicketsPage({ userType, profile }) {
       await concluirOrdemServico(selected.id_os, payload);
       setSelected(null);
       setRelatorioConclusao("");
-      setProximaManutencao("");
       setCausaConfirmada("");
       setCausaReal("");
       await carregarChamados();
@@ -625,7 +612,6 @@ export function TicketsPage({ userType, profile }) {
                   (ticket.requerAprovacao ? ticket.planoTecnicoSugerido : null);
                 setTecnicoSelecionado(tecnicoInicial ? String(tecnicoInicial) : "");
                 setRelatorioConclusao(ticket.relatorio ?? "");
-                setProximaManutencao(ticket.proximaManutencao ?? "");
                 setErroAprovacao(null);
               }}
               style={{
@@ -690,7 +676,6 @@ export function TicketsPage({ userType, profile }) {
           setErroAprovacao(null);
           setTecnicoSelecionado("");
           setRelatorioConclusao("");
-          setProximaManutencao("");
           setCausaConfirmada("");
           setCausaReal("");
         }}
@@ -821,7 +806,7 @@ export function TicketsPage({ userType, profile }) {
                     style={{ padding: "0.6rem 0.85rem", border: `1px solid ${C.gray300}`, borderRadius: 6, fontSize: "0.9rem", resize: "vertical", outline: "none" }}
                   />
                 </div>
-                {selected.planoProximaExecucao ? (
+                {selected.planoProximaExecucao && (
                   <div
                     style={{
                       padding: "0.65rem 0.85rem",
@@ -838,15 +823,6 @@ export function TicketsPage({ userType, profile }) {
                     <strong>{formatarData(selected.planoProximaExecucao)}</strong> — definida pelo plano
                     de manutenção preventiva que gerou esta OS.
                   </div>
-                ) : (
-                  <Input
-                    label="Próxima manutenção"
-                    type="date"
-                    value={proximaManutencao}
-                    min={todayInputValue()}
-                    onChange={(e) => setProximaManutencao(e.target.value)}
-                    error={!proximaManutencao ? "Obrigatorio para concluir a OS." : null}
-                  />
                 )}
                 {selected.diagnosticoCausa && (
                   <CausaConfirmadaCampo
@@ -861,10 +837,7 @@ export function TicketsPage({ userType, profile }) {
                 )}
                 <div style={{ display: "flex", justifyContent: "flex-end" }}>
                   <Btn
-                    disabled={
-                      processandoConclusao ||
-                      (!selected.planoProximaExecucao && !proximaManutencao)
-                    }
+                    disabled={processandoConclusao}
                     onClick={handleConcluirSelecionada}
                   >
                     {processandoConclusao ? "Concluindo..." : "Concluir OS"}

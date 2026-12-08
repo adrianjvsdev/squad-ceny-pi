@@ -163,7 +163,7 @@ def _processar_plano(plano_id, hoje, forcar=False):
         ordem = criar_os_preventiva(plano, data_prevista)
     elif forcar:
         raise ValueError(
-            f"Já existe uma OS deste plano em aberto (OS #{em_aberto.id_os})."
+            f"Já existe uma OS deste plano em aberto (OS #{em_aberto.numero_os or em_aberto.id_os})."
         )
     else:
         _registrar_pulada(plano, data_prevista, ExecucaoPlano.Motivo.OS_EM_ABERTO)

@@ -287,6 +287,7 @@ class RespostaDaIATests(DiagnosticoSetorBase):
         problema = resp.data["diagnostico"]["problemas"][0]
         self.assertEqual(problema["equipamentos"], ["BB-001"])
         self.assertEqual(problema["ordens"], [self.vigente.pk])
+        self.assertEqual(problema["ordens_numero"], [self.vigente.numero_os])
 
     def test_resposta_fora_do_schema_502_e_nada_e_gravado(self):
         invalidas = (
