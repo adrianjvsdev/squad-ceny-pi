@@ -4,7 +4,6 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { C, PRIORIDADE_LABELS } from "@/lib/constants";
 import { formatarData } from "@/lib/datas";
 import { listEquipamentos } from "@/lib/equipamentos";
-import { getSetores } from "@/lib/setores";
 import { getUsuarioSetores } from "@/lib/usuarios";
 import { podeGerir } from "@/lib/auth";
 import {
@@ -68,14 +67,12 @@ export function TicketsPage({ userType, profile }) {
   const [selected, setSelected] = useState(null);
   const [form, setForm] = useState({
     equip: "",
-    setor: "",
     tipo: "",
     urgencia: "media",
     desc: "",
   });
 
   const [equipamentos, setEquipamentos] = useState([]);
-  const [setores, setSetores] = useState([]);
   const [loadingRecursos, setLoadingRecursos] = useState(true);
   const [erroRecursos, setErroRecursos] = useState(null);
 
@@ -110,6 +107,7 @@ export function TicketsPage({ userType, profile }) {
       ),
     [equipamentos],
   );
+  const equipamentoSelecionado = equipamentosPorId.get(form.equip);
 
   const ticketsUI = useMemo(
     () =>
@@ -159,12 +157,6 @@ export function TicketsPage({ userType, profile }) {
     [tickets, equipamentosPorId],
   );
 
-  // Só setores ativos; o setor já selecionado (preenchido pelo equipamento)
-  // continua na lista para o select não mostrar um valor diferente do real.
-  const setoresAtivos = setores.filter(
-    (setor) => setor.ativo !== false || String(setor.id_setor) === form.setor,
-  );
-
   const resumo = useMemo(() => {
     const abertos = tickets.filter((t) => t.status === "aberta").length;
     const emExecucao = tickets.filter((t) => t.status === "em_andamento").length;
@@ -182,15 +174,13 @@ export function TicketsPage({ userType, profile }) {
     setLoadingRecursos(true);
     setErroRecursos(null);
     try {
-      const requests = [listEquipamentos(), getSetores()];
+      const requests = [listEquipamentos()];
       if (podeGerir(userType)) {
         requests.push(getUsuarioSetores());
       }
 
-      const [equipamentosData, setoresData, vinculosData = []] =
-        await Promise.all(requests);
+      const [equipamentosData, vinculosData = []] = await Promise.all(requests);
       setEquipamentos(equipamentosData);
-      setSetores(setoresData);
       if (podeGerir(userType)) {
         setTecnicosDisponiveis(
           vinculosData.filter(
@@ -205,11 +195,10 @@ export function TicketsPage({ userType, profile }) {
       setErroRecursos(
         parseApiError(
           e,
-          "Não foi possível carregar os setores e equipamentos cadastrados.",
+          "Não foi possível carregar os dados necessários para criar um chamado.",
         ),
       );
       setEquipamentos([]);
-      setSetores([]);
       setTecnicosDisponiveis([]);
     } finally {
       setLoadingRecursos(false);
@@ -335,7 +324,6 @@ export function TicketsPage({ userType, profile }) {
 
       setForm({
         equip: "",
-        setor: "",
         tipo: "",
         urgencia: "media",
         desc: "",
@@ -877,13 +865,7 @@ export function TicketsPage({ userType, profile }) {
               label="Equipamento"
               value={form.equip}
               onChange={(e) => {
-                const idEquipamento = e.target.value;
-                const equipamento = equipamentosPorId.get(idEquipamento);
-                setForm((f) => ({
-                  ...f,
-                  equip: idEquipamento,
-                  setor: equipamento ? String(equipamento.id_setor) : f.setor,
-                }));
+                setForm((f) => ({ ...f, equip: e.target.value }));
               }}
             >
               <option value="">Selecionar...</option>
@@ -899,26 +881,20 @@ export function TicketsPage({ userType, profile }) {
                 ))
               )}
             </Select>
-            <Select label="Setor" value={form.setor} onChange={(e) => setForm((f) => ({ ...f, setor: e.target.value }))}>
-              <option value="">Selecionar...</option>
-              {loadingRecursos ? (
-                <option disabled>Carregando setores...</option>
-              ) : setoresAtivos.length === 0 ? (
-                <option disabled>Nenhum setor ativo cadastrado</option>
-              ) : (
-                setoresAtivos.map((setor) => (
-                  <option key={setor.id_setor} value={String(setor.id_setor)}>
-                    {setor.nome}
-                  </option>
-                ))
-              )}
-            </Select>
+            <Input
+              label="Setor"
+              value={
+                equipamentoSelecionado?.setor_nome ??
+                (form.equip ? "Sem setor cadastrado" : "")
+              }
+              placeholder="Selecione um equipamento"
+              disabled
+            />
           </div>
           <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1fr)", gap: "0.85rem" }}>
             <Select label="Tipo de chamado" value={form.tipo} onChange={(e) => setForm((f) => ({ ...f, tipo: e.target.value }))}>
               <option value="">Selecionar...</option>
               <option value="corretiva">Manutenção Corretiva</option>
-              <option value="preventiva">Manutenção Preventiva</option>
               <option value="preditiva">Inspeção</option>
             </Select>
             <Select label="Urgência" value={form.urgencia} onChange={(e) => setForm((f) => ({ ...f, urgencia: e.target.value }))}>
