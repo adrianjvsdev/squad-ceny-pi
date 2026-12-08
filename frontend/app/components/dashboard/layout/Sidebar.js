@@ -118,6 +118,7 @@ export function Sidebar({
       <nav
         style={{
           flex: 1,
+          minHeight: 0,
           padding: "1.1rem 0.75rem",
           overflowY: "auto",
           display: "flex",

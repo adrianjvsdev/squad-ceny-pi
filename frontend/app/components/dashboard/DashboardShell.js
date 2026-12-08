@@ -196,7 +196,8 @@ export function DashboardShell({ perfil = "operador", profile, onLogout }) {
     <div
       style={{
         display: "flex",
-        minHeight: "100vh",
+        height: "100vh",
+        overflow: "hidden",
         background: C.appBg,
         fontFamily: font,
         color: C.gray900,
@@ -222,6 +223,7 @@ export function DashboardShell({ perfil = "operador", profile, onLogout }) {
           display: "flex",
           flexDirection: "column",
           minWidth: 0,
+          minHeight: 0,
         }}
       >
         <Topbar
@@ -234,7 +236,14 @@ export function DashboardShell({ perfil = "operador", profile, onLogout }) {
           profile={localProfile}
           onLogout={onLogout}
         />
-        <main style={{ flex: 1, padding: "1.75rem 2rem 2.5rem", overflowY: "auto" }}>
+        <main
+          style={{
+            flex: 1,
+            minHeight: 0,
+            padding: "1.75rem 2rem 2.5rem",
+            overflowY: "auto",
+          }}
+        >
           <div
             key={safePage}
             style={{
